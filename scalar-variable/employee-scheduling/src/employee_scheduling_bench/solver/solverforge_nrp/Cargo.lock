@@ -370,9 +370,9 @@ checksum = "8ed6a63f02c8539c91a8685a86f4099661ba3da017932f6ebbea6de3f0fa7c90"
 
 [[package]]
 name = "solverforge"
-version = "0.31.2"
+version = "0.31.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a702c08aac207bd5e22763d7f70b1021efdccbb0149c8b82cd1c018ddf940b11"
+checksum = "eccea0c8e16f643ee2988ecc1ccfb0cdba1640e45091c6a4e781bac48d4b3c42"
 dependencies = [
  "solverforge-config",
  "solverforge-core",
@@ -384,9 +384,9 @@ dependencies = [
 
 [[package]]
 name = "solverforge-config"
-version = "0.31.2"
+version = "0.31.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b454194b3d8864d3a4a449c34ae3da9b94fa01a2274f58d9b229bd626dcd3317"
+checksum = "994749da3158810ada3d066cfab920516a41f908417373ff6652f2d0e4f247a7"
 dependencies = [
  "serde",
  "thiserror",
@@ -395,9 +395,9 @@ dependencies = [
 
 [[package]]
 name = "solverforge-core"
-version = "0.31.2"
+version = "0.31.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "43a01ad328f39a85d62029a4ec79550d88cf334dcb4c0e5705ed92755cfb03c5"
+checksum = "f31c1f8b00bddc2c071a0c37e8f58c98561ae1f1f2327a18ac41398ab9a1fd06"
 dependencies = [
  "serde",
  "thiserror",
@@ -405,18 +405,18 @@ dependencies = [
 
 [[package]]
 name = "solverforge-cvrp"
-version = "0.31.2"
+version = "0.31.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d99335278767075ed0c9a1c57e35a4b0ae3f194072f9857e7e60d65bca1d322d"
+checksum = "1cb2452fb0ea44b660650f184bdcde6da3f771b8663390be6c1ec27c269d57bc"
 dependencies = [
  "solverforge-solver",
 ]
 
 [[package]]
 name = "solverforge-macros"
-version = "0.31.2"
+version = "0.31.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9f03c0a2623f98e0437e1c2be21e9e194b69b60716b46908d32836e5734945e7"
+checksum = "0b24090c9ad8c8a4cf8ee6c7dc472867cdb9555a1077425a53326079b7efbf03"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -437,18 +437,18 @@ dependencies = [
 
 [[package]]
 name = "solverforge-scoring"
-version = "0.31.2"
+version = "0.31.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "00928283f0a943b8c41731c4c67b85cd66dfb249421a963cb9d6296ddbbd355d"
+checksum = "ebe3570b847f78e3ca07a51ec6a1e97657881d367960071e2ec82f25b66d1173"
 dependencies = [
  "solverforge-core",
 ]
 
 [[package]]
 name = "solverforge-solver"
-version = "0.31.2"
+version = "0.31.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "82f3a19a6bd0a8ced9d91b13203d59529e54e93bf3643bcfd2352c5e07889c61"
+checksum = "5c5dc1ca01fa545e79464b2b59afd09151b33e17c0f6564445329ec4aaaaabf5"
 dependencies = [
  "rand 0.10.2",
  "rayon",
