@@ -203,7 +203,7 @@ Every module in `src/solverforge_bench/` and its single ownership:
   `solver/vroom/`, `solver/timefold/` (Java, Timefold `2.8.0`), and
   `solver/solverforge/` (Rust/PyO3).
 - The SolverForge CVRP manifest and committed registry lockfile target
-  SolverForge `0.31.2`. `solve_cvrp` takes
+  SolverForge `0.31.4`. `solve_cvrp` takes
   an optional `move_threads` evaluator count and reports
   `solverforge_telemetry` (thread count, elapsed time, steps, generated,
   evaluated, speculative, and applied moves, generation and evaluation time),
@@ -266,7 +266,7 @@ Every module in `src/solverforge_bench/` and its single ownership:
   `ortools`, and `highs`. `instance_json.py` is the shared native-payload serializer
   that emits `optimal` shift slots per requirement with `is_minimum` flags.
 - The SolverForge NRP manifest and committed registry lockfile target
-  SolverForge `0.31.2`, with `serde`
+  SolverForge `0.31.4`, with `serde`
   enabled. `solve_nrp` takes an optional `move_threads` evaluator count, and
   its `solverforge_telemetry` adds the thread count, elapsed time, speculative
   moves, and generation and evaluation time. `solver/solver.py` registers the
@@ -332,7 +332,7 @@ Every module in `src/solverforge_bench/` and its single ownership:
   `ortools`, and `highs`. `instance_json.py` serializes the native payload.
 - The SolverForge JSSP manifest and committed registry lockfile target the
   published SolverForge facade, SolverForge Core, and SolverForge Scoring
-  `0.31.2` crates.
+  `0.31.4` crates.
 - Its list model declares each operation's fixed machine owner with
   `element_owner_fn`; SolverForge construction and list neighborhoods must not
   move an operation to a non-required machine.
@@ -403,7 +403,7 @@ Every module in `src/solverforge_bench/` and its single ownership:
   `solver/output.py` rejects any roster with an unassigned shift as
   `NoSolutionFoundError` before validation.
 - `solver/solverforge_hospital/` is the Rust/PyO3 model on the published
-  SolverForge `0.31.2` crates with a committed registry lockfile. It defines
+  SolverForge `0.31.4` crates with a committed registry lockfile. It defines
   nine named constraints with weights mirrored in Timefold, per-skill candidate
   values, constant-time nearby meters, and a bounded same-skill neighbourhood of
   16 shifts on each side for nearby swaps. `solver.toml` sets only the seed and
@@ -495,7 +495,7 @@ Every module in `src/solverforge_bench/` and its single ownership:
   `make verify-fair-start-rows RUN_ID=<uuid>`.
 - Runtime provenance hashes the actually invoked distribution, executable,
   native binary, or JAR; manifest declarations alone are not provenance. The
-  per-solver pins are: native SolverForge `0.31.2` for CVRP, employee,
+  per-solver pins are: native SolverForge `0.31.4` for CVRP, employee,
   job-shop, hospital-scale, and delivery-scale with committed registry lockfiles (a git-locked dependency would
   report `<version>+git.<commit>`), Python `solverforge==0.8.1`,
   Timefold `2.8.0` (all five `pom.xml` files), OR-Tools `9.15.6755`
@@ -810,7 +810,7 @@ Dashboard:
   `cargo build --locked` for the CVRP SolverForge adapter, CVRP rustvrp
   adapter, employee SolverForge adapter, job-shop SolverForge adapter, and
   both huge-scale SolverForge adapters. All five SolverForge manifests and
-  lockfiles target SolverForge `0.31.2`.
+  lockfiles target SolverForge `0.31.4`.
 - The dashboard has no CI jobs yet; adding Rails checks to both workflows is
   the known follow-up.
 
