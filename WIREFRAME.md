@@ -696,12 +696,15 @@ Benchmark runs:
   `make bench-delivery-scale` runs `ds-s10000`, both at 300 seconds, with
   `-db` variants.
 - `make bench-nightly-db` builds all benchmark stacks, applies migrations once,
-  and invokes the root harness for all four benchmarks in parallel on their
+  and invokes the root harness for all five benchmarks in parallel on their
   per-suite pinned cores.
-- Per-suite pinned cores: `CVRP_BENCH_CPU ?= 0`, `EMPLOYEE_BENCH_CPU ?= 1`,
-  `JOBSHOP_BENCH_CPU ?= 2`, `HOSPITAL_SCALE_BENCH_CPU ?= 3`, with `OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, and
-  per-core `BENCH_LOCK` values. `BENCH_CPU=<n>` intentionally forces all
-  suites onto one core.
+- Per-suite pinned cores: `CVRP_BENCH_CPU`, `EMPLOYEE_BENCH_CPU`,
+  `JOBSHOP_BENCH_CPU`, `HOSPITAL_SCALE_BENCH_CPU` and
+  `DELIVERY_SCALE_BENCH_CPU` default to the first logical CPU of physical
+  cores 1 to 5 (`BENCH_CORE_CPUS`, from `lscpu -p=CPU,CORE`), so no two suites
+  share a physical core; a missing core is a make error. They run with
+  `OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, and per-CPU `BENCH_LOCK` values.
+  `BENCH_CPU=<n>` intentionally forces all suites onto one CPU.
 - Override child harness arguments with `BENCH_ARGS`, nightly child arguments
   with `NIGHTLY_ARGS`, config path with `BENCH_CONFIG`, and SQLx reset flags
   with `DB_RESET_FLAGS`.

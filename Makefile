@@ -38,11 +38,17 @@ NIGHTLY_CONFIG_ARG = $(if $(findstring --config,$(NIGHTLY_ARGS)),,$(if $(BENCH_C
 BENCH_DB_ARGS := --postgres-url "$(DATABASE_URL)"
 BENCH_PYTHONPATH := src:list-variable/cvrp/src:scalar-variable/employee-scheduling/src:scalar-variable/job-shop-scheduling/src:huge-scale/hospital-scale/src:huge-scale/delivery-scale/src
 BENCH_CPU ?=
-CVRP_BENCH_CPU ?= $(if $(BENCH_CPU),$(BENCH_CPU),0)
-EMPLOYEE_BENCH_CPU ?= $(if $(BENCH_CPU),$(BENCH_CPU),1)
-JOBSHOP_BENCH_CPU ?= $(if $(BENCH_CPU),$(BENCH_CPU),2)
-HOSPITAL_SCALE_BENCH_CPU ?= $(if $(BENCH_CPU),$(BENCH_CPU),3)
-DELIVERY_SCALE_BENCH_CPU ?= $(if $(BENCH_CPU),$(BENCH_CPU),4)
+# Each suite defaults to its own physical core: the first logical CPU lscpu
+# lists for each core, in core order. Hyperthread siblings share execution
+# units and caches, so two suites on siblings slow each other down. A host
+# with fewer physical cores than the suite asks for stops with an error.
+BENCH_CORE_CPUS := $(shell lscpu -p=CPU,CORE 2>/dev/null | awk -F, '$$1 ~ /^[0-9]/ && !seen[$$2]++ {print $$1}')
+bench_core_cpu = $(or $(word $(1),$(BENCH_CORE_CPUS)),$(error physical core $(1) not found (lscpu lists: $(or $(BENCH_CORE_CPUS),none)); set BENCH_CPU or the suite's *_BENCH_CPU))
+CVRP_BENCH_CPU ?= $(if $(BENCH_CPU),$(BENCH_CPU),$(call bench_core_cpu,1))
+EMPLOYEE_BENCH_CPU ?= $(if $(BENCH_CPU),$(BENCH_CPU),$(call bench_core_cpu,2))
+JOBSHOP_BENCH_CPU ?= $(if $(BENCH_CPU),$(BENCH_CPU),$(call bench_core_cpu,3))
+HOSPITAL_SCALE_BENCH_CPU ?= $(if $(BENCH_CPU),$(BENCH_CPU),$(call bench_core_cpu,4))
+DELIVERY_SCALE_BENCH_CPU ?= $(if $(BENCH_CPU),$(BENCH_CPU),$(call bench_core_cpu,5))
 BENCH_LOCK_DIR ?= /tmp
 CVRP_BENCH_LOCK ?= $(BENCH_LOCK_DIR)/solverforge-bench-cpu-$(CVRP_BENCH_CPU).lock
 EMPLOYEE_BENCH_LOCK ?= $(BENCH_LOCK_DIR)/solverforge-bench-cpu-$(EMPLOYEE_BENCH_CPU).lock
@@ -50,11 +56,11 @@ JOBSHOP_BENCH_LOCK ?= $(BENCH_LOCK_DIR)/solverforge-bench-cpu-$(JOBSHOP_BENCH_CP
 HOSPITAL_SCALE_BENCH_LOCK ?= $(BENCH_LOCK_DIR)/solverforge-bench-cpu-$(HOSPITAL_SCALE_BENCH_CPU).lock
 DELIVERY_SCALE_BENCH_LOCK ?= $(BENCH_LOCK_DIR)/solverforge-bench-cpu-$(DELIVERY_SCALE_BENCH_CPU).lock
 BENCH_ENV_COMMON := OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=$(BENCH_PYTHONPATH)
-PINNED_CVRP_BENCH := taskset -c $(CVRP_BENCH_CPU) env $(BENCH_ENV_COMMON) BENCH_CPU=$(CVRP_BENCH_CPU) BENCH_LOCK=$(CVRP_BENCH_LOCK)
-PINNED_EMPLOYEE_BENCH := taskset -c $(EMPLOYEE_BENCH_CPU) env $(BENCH_ENV_COMMON) BENCH_CPU=$(EMPLOYEE_BENCH_CPU) BENCH_LOCK=$(EMPLOYEE_BENCH_LOCK)
-PINNED_JOBSHOP_BENCH := taskset -c $(JOBSHOP_BENCH_CPU) env $(BENCH_ENV_COMMON) BENCH_CPU=$(JOBSHOP_BENCH_CPU) BENCH_LOCK=$(JOBSHOP_BENCH_LOCK)
-PINNED_HOSPITAL_SCALE_BENCH := taskset -c $(HOSPITAL_SCALE_BENCH_CPU) env $(BENCH_ENV_COMMON) BENCH_CPU=$(HOSPITAL_SCALE_BENCH_CPU) BENCH_LOCK=$(HOSPITAL_SCALE_BENCH_LOCK)
-PINNED_DELIVERY_SCALE_BENCH := taskset -c $(DELIVERY_SCALE_BENCH_CPU) env $(BENCH_ENV_COMMON) BENCH_CPU=$(DELIVERY_SCALE_BENCH_CPU) BENCH_LOCK=$(DELIVERY_SCALE_BENCH_LOCK)
+PINNED_CVRP_BENCH = taskset -c $(CVRP_BENCH_CPU) env $(BENCH_ENV_COMMON) BENCH_CPU=$(CVRP_BENCH_CPU) BENCH_LOCK=$(CVRP_BENCH_LOCK)
+PINNED_EMPLOYEE_BENCH = taskset -c $(EMPLOYEE_BENCH_CPU) env $(BENCH_ENV_COMMON) BENCH_CPU=$(EMPLOYEE_BENCH_CPU) BENCH_LOCK=$(EMPLOYEE_BENCH_LOCK)
+PINNED_JOBSHOP_BENCH = taskset -c $(JOBSHOP_BENCH_CPU) env $(BENCH_ENV_COMMON) BENCH_CPU=$(JOBSHOP_BENCH_CPU) BENCH_LOCK=$(JOBSHOP_BENCH_LOCK)
+PINNED_HOSPITAL_SCALE_BENCH = taskset -c $(HOSPITAL_SCALE_BENCH_CPU) env $(BENCH_ENV_COMMON) BENCH_CPU=$(HOSPITAL_SCALE_BENCH_CPU) BENCH_LOCK=$(HOSPITAL_SCALE_BENCH_LOCK)
+PINNED_DELIVERY_SCALE_BENCH = taskset -c $(DELIVERY_SCALE_BENCH_CPU) env $(BENCH_ENV_COMMON) BENCH_CPU=$(DELIVERY_SCALE_BENCH_CPU) BENCH_LOCK=$(DELIVERY_SCALE_BENCH_LOCK)
 # The thread study pins every thread count, 1 included, to the same CPU set:
 # one logical CPU per physical core by default, so threads never share a core.
 THREAD_STUDY_CPUS ?= 4,6,8,10

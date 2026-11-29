@@ -127,13 +127,18 @@ solverforge-deliveries policy with Clarke-Wright construction completed by
 cheapest insertion and the ruin move selector removed (see Delivery-Scale
 Commands).
 
-Benchmark run targets execute the shared harness through `taskset` with
-different default pinned cores: `CVRP_BENCH_CPU ?= 0`,
-`EMPLOYEE_BENCH_CPU ?= 1`, `JOBSHOP_BENCH_CPU ?= 2`,
-`HOSPITAL_SCALE_BENCH_CPU ?= 3`, and `DELIVERY_SCALE_BENCH_CPU ?= 4`. They set
-`OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, and a per-core `BENCH_LOCK`; runs on
-different cores can proceed in parallel, while accidental same-core runs
-serialize. Set `BENCH_CPU=<n>` to intentionally force all suites onto one core.
+Benchmark run targets execute the shared harness through `taskset`, each suite
+on its own physical core: CVRP, employee scheduling, job-shop, hospital-scale
+and delivery-scale default to the first logical CPU of physical cores 1 to 5,
+read from `lscpu -p=CPU,CORE` (CPUs 0, 2, 4, 6 and 8 on a six-core SMT
+machine). Hyperthread siblings share execution units and caches, so no two
+suites default to siblings, and a host with fewer physical cores than a suite
+needs stops with an error instead of doubling up. Override one suite with
+`CVRP_BENCH_CPU`, `EMPLOYEE_BENCH_CPU`, `JOBSHOP_BENCH_CPU`,
+`HOSPITAL_SCALE_BENCH_CPU` or `DELIVERY_SCALE_BENCH_CPU`. The targets set
+`OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, and a per-CPU `BENCH_LOCK`; runs on
+different CPUs proceed in parallel, while accidental same-CPU runs serialize.
+Set `BENCH_CPU=<n>` to intentionally force all suites onto one CPU.
 
 ## Fair-Start Contract
 

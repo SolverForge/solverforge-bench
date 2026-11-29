@@ -78,13 +78,16 @@
   `THREAD_STUDY_CPUS`, and writes `build/thread-study/report.md`. The
   `solverforge-t<N>` variants stay out of every `DEFAULT_METHODS`; never
   publish them beside other solvers.
-- Benchmark run targets pin the shared harness with per-suite CPU defaults:
-  `CVRP_BENCH_CPU ?= 0`, `EMPLOYEE_BENCH_CPU ?= 1`,
-  `JOBSHOP_BENCH_CPU ?= 2`, `HOSPITAL_SCALE_BENCH_CPU ?= 3`, and
-  `DELIVERY_SCALE_BENCH_CPU ?= 4`. They also set `OMP_NUM_THREADS=1`,
-  `MKL_NUM_THREADS=1`, and per-core `BENCH_LOCK` values so different suites can
-  run in parallel while accidental same-core runs serialize. `BENCH_CPU=<n>`
-  intentionally forces all suites onto one core.
+- Benchmark run targets pin the shared harness with one physical core per
+  suite: `CVRP_BENCH_CPU`, `EMPLOYEE_BENCH_CPU`, `JOBSHOP_BENCH_CPU`,
+  `HOSPITAL_SCALE_BENCH_CPU` and `DELIVERY_SCALE_BENCH_CPU` default to the
+  first logical CPU of physical cores 1 to 5 as `lscpu -p=CPU,CORE` lists them
+  (0, 2, 4, 6, 8 on this host). Never default two suites to hyperthread
+  siblings: they share execution units and caches and skew each other's
+  results. They also set `OMP_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, and
+  per-CPU `BENCH_LOCK` values so different suites can run in parallel while
+  accidental same-CPU runs serialize. `BENCH_CPU=<n>` intentionally forces all
+  suites onto one CPU.
 - `make validate-cvrp` validates all bundled CVRP `.vrp`/`.sol` pairs.
 - `make build-cvrp` builds Python dependencies plus CVRP Timefold, SolverForge,
   OR-Tools, rustvrp, and VROOM integrations.
