@@ -780,9 +780,11 @@ make verify-stock-solverforge-guardrails GUARDRAIL_ARGS="--require-jssp-win"
 ```
 
 `make bench-nightly-db` is the cron entrypoint. It builds all benchmark stacks,
-applies migrations once, then calls `scripts/run_benchmark.py` directly for
-CVRP, employee scheduling, job-shop scheduling, hospital-scale, and
-delivery-scale in parallel on their per-suite pinned cores. The two huge-scale
+applies migrations once, then calls `scripts/run_benchmark.py` directly in two
+waves, each suite on its own physical core: hospital-scale and delivery-scale
+first, then, once both have finished, CVRP, employee scheduling and job-shop
+scheduling. A failed wave does not stop the next one; the target exits with the
+first non-zero status. The two huge-scale
 suites run their single 300-second budget from their own `[benchmarks.*]`
 tables; hospital-scale runs three solvers and delivery-scale four, at about 5
 minutes per solver. By default it uses `benchmark.nightly.example.toml`;

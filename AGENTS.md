@@ -133,8 +133,10 @@
   delivery-scale, also at one 300-second budget.
 - `make bench-nightly-db` is the cronable nightly entrypoint: it builds all
   benchmark stacks, applies migrations once, then invokes the canonical root
-  harness directly for CVRP, employee scheduling, job-shop scheduling,
-  hospital-scale, and delivery-scale. It
+  harness directly in two waves: hospital-scale and delivery-scale first,
+  then CVRP, employee scheduling and job-shop scheduling once both have
+  finished. Every suite runs on its own physical core; never let two suites,
+  or a suite and another workload, share one. It
   uses `benchmark.nightly.example.toml` by default and persists all runs to
   PostgreSQL.
 - `make validate-employee-model-parity` verifies that the employee-scheduling

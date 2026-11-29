@@ -696,8 +696,10 @@ Benchmark runs:
   `make bench-delivery-scale` runs `ds-s10000`, both at 300 seconds, with
   `-db` variants.
 - `make bench-nightly-db` builds all benchmark stacks, applies migrations once,
-  and invokes the root harness for all five benchmarks in parallel on their
-  per-suite pinned cores.
+  and invokes the root harness in two waves on the per-suite pinned cores:
+  hospital-scale and delivery-scale first, then CVRP, employee scheduling and
+  job-shop scheduling after both finish. The target exits with the first
+  non-zero suite status.
 - Per-suite pinned cores: `CVRP_BENCH_CPU`, `EMPLOYEE_BENCH_CPU`,
   `JOBSHOP_BENCH_CPU`, `HOSPITAL_SCALE_BENCH_CPU` and
   `DELIVERY_SCALE_BENCH_CPU` default to the first logical CPU of physical

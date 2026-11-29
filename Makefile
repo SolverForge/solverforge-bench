@@ -411,23 +411,27 @@ bench-employee-scheduling-solverforge-quick: build-employee-scheduling-solverfor
 bench-employee-scheduling-solverforge-quick-db: build-employee-scheduling-solverforge db-migrate
 	$(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(BENCH_CONFIG_ARG) --run-kind quick --solver solverforge --datasets n005w4 --time-limits 1 10 $(BENCH_DB_ARGS) $(BENCH_ARGS)
 
+# The nightly runs in two waves. The huge-scale suites run first, each on its
+# own physical core; the public-instance suites start only after both have
+# finished, again one physical core each. A failed wave still lets the next one
+# run, and the recipe exits with the first non-zero status.
 bench-nightly-db: build-cvrp build-employee-scheduling build-job-shop-scheduling build-hospital-scale build-delivery-scale db-migrate
+	status=0; \
+	$(PINNED_HOSPITAL_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py hospital-scale $(NIGHTLY_CONFIG_ARG) $(BENCH_DB_ARGS) $(NIGHTLY_ARGS) & \
+	hospital_scale_pid=$$!; \
+	$(PINNED_DELIVERY_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py delivery-scale $(NIGHTLY_CONFIG_ARG) $(BENCH_DB_ARGS) $(NIGHTLY_ARGS) & \
+	delivery_scale_pid=$$!; \
+	wait $$hospital_scale_pid || { rc=$$?; [ $$status -ne 0 ] || status=$$rc; }; \
+	wait $$delivery_scale_pid || { rc=$$?; [ $$status -ne 0 ] || status=$$rc; }; \
 	$(PINNED_CVRP_BENCH) "$(PYTHON)" scripts/run_benchmark.py cvrp $(NIGHTLY_CONFIG_ARG) $(BENCH_DB_ARGS) $(NIGHTLY_ARGS) & \
 	cvrp_pid=$$!; \
 	$(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(NIGHTLY_CONFIG_ARG) $(BENCH_DB_ARGS) $(NIGHTLY_ARGS) & \
 	employee_pid=$$!; \
 	$(PINNED_JOBSHOP_BENCH) "$(PYTHON)" scripts/run_benchmark.py job-shop-scheduling $(NIGHTLY_CONFIG_ARG) $(BENCH_DB_ARGS) $(NIGHTLY_ARGS) & \
 	jobshop_pid=$$!; \
-	$(PINNED_HOSPITAL_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py hospital-scale $(NIGHTLY_CONFIG_ARG) $(BENCH_DB_ARGS) $(NIGHTLY_ARGS) & \
-	hospital_scale_pid=$$!; \
-	$(PINNED_DELIVERY_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py delivery-scale $(NIGHTLY_CONFIG_ARG) $(BENCH_DB_ARGS) $(NIGHTLY_ARGS) & \
-	delivery_scale_pid=$$!; \
-	status=0; \
-	wait $$cvrp_pid || status=$$?; \
-	wait $$employee_pid || status=$$?; \
-	wait $$jobshop_pid || status=$$?; \
-	wait $$hospital_scale_pid || status=$$?; \
-	wait $$delivery_scale_pid || status=$$?; \
+	wait $$cvrp_pid || { rc=$$?; [ $$status -ne 0 ] || status=$$rc; }; \
+	wait $$employee_pid || { rc=$$?; [ $$status -ne 0 ] || status=$$rc; }; \
+	wait $$jobshop_pid || { rc=$$?; [ $$status -ne 0 ] || status=$$rc; }; \
 	exit $$status
 
 validate-employee-scheduling: banner
