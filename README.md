@@ -105,7 +105,7 @@ the exact published `solverforge==0.8.1` wheel into the same `.venv`, so
 sibling checkout.
 
 The CVRP, employee-scheduling, job-shop, hospital-scale, and delivery-scale
-native SolverForge adapters are pinned to the exact published SolverForge `0.31.5` crates with committed
+native SolverForge adapters are pinned to the exact published SolverForge `0.32.0` crates with committed
 registry lockfiles. A git-locked SolverForge dependency, when an adapter
 temporarily tracks unreleased work, reports its version as
 `<crate version>+git.<commit>`. The `solverforge-py` adapters require the exact
@@ -239,7 +239,7 @@ the corpus and model-parity validators of both huge-scale suites. The parity scr
 
 The Rust jobs keep `--locked` resolution strict. The CVRP, employee,
 job-shop, hospital-scale, and delivery-scale SolverForge manifests and
-lockfiles target SolverForge `0.31.5`. The jobs set the PyO3 Python
+lockfiles target SolverForge `0.32.0`. The jobs set the PyO3 Python
 environment from `actions/setup-python`, then run formatting,
 `cargo clippy --locked --all-targets -- -D warnings`, and `cargo build --locked`
 for the CVRP SolverForge adapter, CVRP rustvrp adapter, employee scheduling
@@ -779,7 +779,11 @@ make verify-stock-solverforge-guardrails GUARDRAIL_ARGS="--jssp-subset ft10 ta01
 make verify-stock-solverforge-guardrails GUARDRAIL_ARGS="--require-jssp-win"
 ```
 
-`make bench-nightly-db` is the cron entrypoint. It builds all benchmark stacks,
+Run `make bench-nightly-manual` from the repository root to use the cron job's
+local `benchmark.nightly.toml` and nonblocking lock, with stdout and stderr
+streamed to your terminal.
+
+`make bench-nightly-db` builds all benchmark stacks,
 applies migrations once, then calls `scripts/run_benchmark.py` directly in two
 waves, each suite on its own physical core: hospital-scale and delivery-scale
 first, then, once both have finished, CVRP, employee scheduling and job-shop

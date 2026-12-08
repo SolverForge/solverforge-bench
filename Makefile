@@ -123,7 +123,7 @@ MAVEN_ENV := JAVA_HOME="$(JAVA_HOME_FOR_MAVEN)" PATH="$(JAVA_HOME_FOR_MAVEN)/bin
 	bench-hospital-scale bench-hospital-scale-db bench-hospital-scale-quick bench-hospital-scale-quick-db \
 	build-delivery-scale build-delivery-scale-solverforge build-delivery-scale-timefold build-delivery-scale-ortools \
 	bench-delivery-scale bench-delivery-scale-db bench-delivery-scale-quick bench-delivery-scale-quick-db \
-	bench-nightly-db \
+	bench-nightly-db bench-nightly-manual \
 	reaudit-legacy-publication \
 	verify-benchmark-contracts verify-reference-catalogs refresh-reference-sources load-reference-catalogs verify-fair-start verify-fair-start-rows verify-solverforge-config-parity verify-stock-solverforge-guardrails \
 	verify-solverforge-py-guardrail-contract verify-solverforge-py-smoke verify-solverforge-py-comparison verify-solverforge-py-release \
@@ -175,6 +175,7 @@ help: banner
 	@$(call help_item,build-delivery-scale,Build delivery-scale integrations)
 	@$(call help_item,bench-delivery-scale[-quick][-db],Delivery-scale run (300s budget))
 	@$(call help_section,Nightly and studies)
+	@$(call help_item,bench-nightly-manual,Run the nightly cron configuration with console output)
 	@$(call help_item,bench-nightly-db,Build everything and persist all suites)
 	@$(call help_item,thread-study,SolverForge 1/2/4 move-thread study)
 	@$(call help_item,thread-study-report,Regenerate the thread-study report)
@@ -410,6 +411,10 @@ bench-employee-scheduling-solverforge-quick: build-employee-scheduling-solverfor
 
 bench-employee-scheduling-solverforge-quick-db: build-employee-scheduling-solverforge db-migrate
 	$(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(BENCH_CONFIG_ARG) --run-kind quick --solver solverforge --datasets n005w4 --time-limits 1 10 $(BENCH_DB_ARGS) $(BENCH_ARGS)
+
+# Share the cron lock without redirecting the benchmark output.
+bench-nightly-manual:
+	flock -n /tmp/solverforge-bench-nightly.lock $(MAKE) bench-nightly-db BENCH_CONFIG=benchmark.nightly.toml
 
 # The nightly runs in two waves. The huge-scale suites run first, each on its
 # own physical core; the public-instance suites start only after both have

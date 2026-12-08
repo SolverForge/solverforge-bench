@@ -69,7 +69,7 @@
 - `make install-python-deps` creates or refreshes that root `.venv` from the
   Makefile.
 - The CVRP, employee-scheduling, job-shop, hospital-scale, and delivery-scale native
-  SolverForge adapters are pinned to the published SolverForge `0.31.5` crates and committed registry
+  SolverForge adapters are pinned to the published SolverForge `0.32.0` crates and committed registry
   lockfiles. A git-locked SolverForge dependency reports
   `<version>+git.<commit>` in provenance. The `solverforge-py` adapters use the
   exact published `solverforge==0.8.1` Python wheel.
@@ -139,6 +139,8 @@
   or a suite and another workload, share one. It
   uses `benchmark.nightly.example.toml` by default and persists all runs to
   PostgreSQL.
+- `make bench-nightly-manual` uses the cron job's `benchmark.nightly.toml`
+  and nonblocking lock, with stdout and stderr sent to the console.
 - `make validate-employee-model-parity` verifies that the employee-scheduling
   validator, OR-Tools model, Timefold model, and SolverForge model encode
   the same hard-feasibility clauses, candidate domains, and soft objective
