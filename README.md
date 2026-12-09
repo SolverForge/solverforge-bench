@@ -947,3 +947,11 @@ instances outside the published test set without a reference, and reports that
 absence rather than substituting a bound of its own. Hospital-scale and delivery-scale
 instances are synthetic and have no catalog: their rows leave `reference_cost` and
 `quality_ratio` empty and compare on validator cost.
+
+## License
+
+Copyright 2026 Vittorio Distefano.
+
+Licensed under the [Apache License, Version 2.0](LICENSE). The license covers
+every revision of this repository, including the commits made before the
+LICENSE file was added.
