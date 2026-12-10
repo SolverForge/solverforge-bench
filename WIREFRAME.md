@@ -23,9 +23,9 @@ Every tracked file at the repository root and its role:
 - `WIREFRAME.md` — this as-built structure and data-flow map.
 - `Makefile` — root build and execution surface (see Makefile Contract).
 - `pyproject.toml` — Python 3.14 package `solverforge-bench` (the csemver version surface),
-  shared dependencies (`polars`, `pydantic`, `pyvrp`, `vrplib`, `hygese`,
-  `highspy`,
-  `psycopg[binary]`, exact `solverforge==0.8.1`), package discovery across the
+  shared dependencies (`polars`, `pydantic`, `vrplib`, `psycopg[binary]`, and
+  the exact solver pins `pyvrp==0.14.1`, `hygese==0.1.0`, `highspy==1.16.1`,
+  `solverforge==0.8.2`), package discovery across the
   five source roots, and per-benchmark `solverforge_py.toml` package data.
 - `benchmark.example.toml` — documents the TOML configuration surface with a
   minimal quick-run CVRP example.
@@ -200,10 +200,10 @@ Every module in `src/solverforge_bench/` and its single ownership:
 - Native solver builds are rooted in `solver/ortools/` (C++ Routing library
   executable with `PATH_CHEAPEST_ARC` + `GUIDED_LOCAL_SEARCH` and the time
   limit applied inside `RoutingSearchParameters`), `solver/rustvrp/`,
-  `solver/vroom/`, `solver/timefold/` (Java, Timefold `2.8.0`), and
+  `solver/vroom/`, `solver/timefold/` (Java, Timefold `2.9.0`), and
   `solver/solverforge/` (Rust/PyO3).
 - The SolverForge CVRP manifest and committed registry lockfile target
-  SolverForge `0.32.0`. `solve_cvrp` takes
+  SolverForge `0.32.2`. `solve_cvrp` takes
   an optional `move_threads` evaluator count and reports
   `solverforge_telemetry` (thread count, elapsed time, steps, generated,
   evaluated, speculative, and applied moves, generation and evaluation time),
@@ -220,7 +220,7 @@ Every module in `src/solverforge_bench/` and its single ownership:
   adapter-owned incumbents, route hints, and reference-solution reads are not
   part of solver input.
 - The `solverforge-py` CVRP adapter builds a public Python-binding list-variable
-  model from the same CVRPLIB instance. Its canonical `0.8.1` declaration uses
+  model from the same CVRPLIB instance. Its canonical `0.8.2` declaration uses
   independent `ListRouteHooks` and `ListSavingsHooks`, explicit row-scoped
   capacity/demand/distance metadata, and explicit cross/intra-position distance
   sources. It starts all route lists empty and reports the installed
@@ -266,7 +266,7 @@ Every module in `src/solverforge_bench/` and its single ownership:
   `ortools`, and `highs`. `instance_json.py` is the shared native-payload serializer
   that emits `optimal` shift slots per requirement with `is_minimum` flags.
 - The SolverForge NRP manifest and committed registry lockfile target
-  SolverForge `0.32.0`, with `serde`
+  SolverForge `0.32.2`, with `serde`
   enabled. `solve_nrp` takes an optional `move_threads` evaluator count, and
   its `solverforge_telemetry` adds the thread count, elapsed time, speculative
   moves, and generation and evaluation time. `solver/solver.py` registers the
@@ -332,7 +332,7 @@ Every module in `src/solverforge_bench/` and its single ownership:
   `ortools`, and `highs`. `instance_json.py` serializes the native payload.
 - The SolverForge JSSP manifest and committed registry lockfile target the
   published SolverForge facade, SolverForge Core, and SolverForge Scoring
-  `0.32.0` crates.
+  `0.32.2` crates.
 - Its list model declares each operation's fixed machine owner with
   `element_owner_fn`; SolverForge construction and list neighborhoods must not
   move an operation to a non-required machine.
@@ -403,13 +403,13 @@ Every module in `src/solverforge_bench/` and its single ownership:
   `solver/output.py` rejects any roster with an unassigned shift as
   `NoSolutionFoundError` before validation.
 - `solver/solverforge_hospital/` is the Rust/PyO3 model on the published
-  SolverForge `0.32.0` crates with a committed registry lockfile. It defines
+  SolverForge `0.32.2` crates with a committed registry lockfile. It defines
   nine named constraints with weights mirrored in Timefold, per-skill candidate
   values, constant-time nearby meters, and a bounded same-skill neighbourhood of
   16 shifts on each side for nearby swaps. `solver.toml` sets only the seed and
   `non_reproducible` mode, so construction and local search are the
   SolverForge defaults.
-- `solver/timefold/` is the Java fat JAR on Timefold `2.8.0`: an
+- `solver/timefold/` is the Java fat JAR on Timefold `2.9.0`: an
   `allowsUnassigned` employee variable with the shared per-skill value range,
   stock default phases, seed `1`, and a `spentLimit` termination.
 - `solver/ortools/` is the C++ CP-SAT executable on OR-Tools `9.15`. It groups
@@ -458,7 +458,7 @@ Every module in `src/solverforge_bench/` and its single ownership:
   solverforge-deliveries policy with Clarke-Wright construction completed by
   cheapest insertion and 2-opt, and the ruin move selector removed; its header
   records the measured comparison.
-- `solver/timefold/` is the Java fat JAR on Timefold `2.8.0`: a
+- `solver/timefold/` is the Java fat JAR on Timefold `2.9.0`: a
   `@PlanningListVariable` route per vehicle, travel computed from coordinates,
   stock default phases, seed `1`, and a `spentLimit` termination.
 - `solver/ortools/` is the C++ routing executable on OR-Tools `9.15`: travel
@@ -495,11 +495,13 @@ Every module in `src/solverforge_bench/` and its single ownership:
   `make verify-fair-start-rows RUN_ID=<uuid>`.
 - Runtime provenance hashes the actually invoked distribution, executable,
   native binary, or JAR; manifest declarations alone are not provenance. The
-  per-solver pins are: native SolverForge `0.32.0` for CVRP, employee,
+  per-solver pins are: native SolverForge `0.32.2` for CVRP, employee,
   job-shop, hospital-scale, and delivery-scale with committed registry lockfiles (a git-locked dependency would
-  report `<version>+git.<commit>`), Python `solverforge==0.8.1`,
-  Timefold `2.8.0` (all five `pom.xml` files), OR-Tools `9.15.6755`
-  (`ORTOOLS_VERSION` in the root Makefile).
+  report `<version>+git.<commit>`), Python `solverforge==0.8.2`,
+  Timefold `2.9.0` (all five `pom.xml` files), OR-Tools `9.15.6755`
+  (`ORTOOLS_VERSION` in the root Makefile), VROOM `1.15.0`
+  (`VROOM_VERSION`), rustvrp `vrp-cli 1.25.0` (adapter `Cargo.lock`), and
+  `pyvrp==0.14.1`, `hygese==0.1.0`, `highspy==1.16.1` (`pyproject.toml`).
 - Native and Python SolverForge adapters keep separate configuration files per
   workload; `make verify-solverforge-config-parity` enforces semantic
   equality plus the qualified strongest-policy hash. The only per-run mutation
@@ -617,7 +619,7 @@ keep per-run attestation intact. Partial row deletion is never used.
 Virtualenv and validators:
 
 - `make install-python-deps` creates or refreshes the root `.venv` and installs
-  the exact published `solverforge==0.8.1` wheel.
+  the exact published `solverforge==0.8.2` wheel.
 - `make validate-cvrp` validates all bundled CVRP `.vrp`/`.sol` pairs.
 - `make validate-job-shop-scheduling` validates the bundled JSPLIB manifest and
   parser output.
@@ -818,7 +820,7 @@ Dashboard:
   `cargo build --locked` for the CVRP SolverForge adapter, CVRP rustvrp
   adapter, employee SolverForge adapter, job-shop SolverForge adapter, and
   both huge-scale SolverForge adapters. All five SolverForge manifests and
-  lockfiles target SolverForge `0.32.0`.
+  lockfiles target SolverForge `0.32.2`.
 - The dashboard has no CI jobs yet; adding Rails checks to both workflows is
   the known follow-up.
 
