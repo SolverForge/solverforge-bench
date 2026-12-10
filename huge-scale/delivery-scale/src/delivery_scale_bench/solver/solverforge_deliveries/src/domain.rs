@@ -22,7 +22,8 @@ pub struct Vehicle {
         intra_distance_meter = "solverforge::cvrp::MatrixIntraDistanceMeter",
         route_hooks = "solverforge::cvrp::route_hooks",
         savings_hooks = "crate::domain::strict_savings_hooks",
-        savings_metric_class_fn = "solverforge::cvrp::savings_metric_class"
+        savings_metric_class_fn = "solverforge::cvrp::savings_metric_class",
+        savings_feasible_shared_by_metric_class = true
     )]
     pub delivery_order: Vec<usize>,
     #[cascading_update_shadow_variable]
