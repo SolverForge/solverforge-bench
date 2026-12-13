@@ -955,3 +955,7 @@ Copyright 2026 Vittorio Distefano.
 Licensed under the [Apache License, Version 2.0](LICENSE). The license covers
 every revision of this repository, including the commits made before the
 LICENSE file was added.
+
+Redistributions keep the attribution in [NOTICE](NOTICE). The SolverForge name
+and logo are trademarks and are not licensed: a fork or derived product ships
+under its own name.
