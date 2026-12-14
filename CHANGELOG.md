@@ -1,6 +1,37 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+## [0.1.8](https://github.com/SolverForge/solverforge-bench/compare/v0.1.7...v0.1.8) (2026-12-14)
+
+
+### Features
+
+* add optimaru 0.18.5 to every suite, built from its open-source sdist ([466e44c](https://github.com/SolverForge/solverforge-bench/commit/466e44c649d30b5403258ec286d68fb4a9d9b8f2))
+* **bench:** run the huge-scale suites before the public-instance suites ([5e169af](https://github.com/SolverForge/solverforge-bench/commit/5e169af5d1d3d23c7b940a3eab36a37392489327))
+* **cvrp:** drop pyhygese from the default solver set ([6139cc2](https://github.com/SolverForge/solverforge-bench/commit/6139cc2876c7a48c135c5965c1c5e6ef221f7f8d))
+* **huge-scale:** add OR-Tools to both suites and PyVRP to delivery-scale ([5c2a769](https://github.com/SolverForge/solverforge-bench/commit/5c2a769479c4612b72cf968956ccc37aeaf1ea86))
+* **make:** add bench-nightly-manual and document the 0.32.0 pins ([30a164a](https://github.com/SolverForge/solverforge-bench/commit/30a164ab0ed5560bb9ab942b791710602a18c8c7))
+* **references:** refresh official reference sources from upstream ([c61c3d4](https://github.com/SolverForge/solverforge-bench/commit/c61c3d4e61f32adf5ebbafbb4f40318eeab5a8fa))
+* **warehouse:** pin each run's reference catalog and instances ([49d9353](https://github.com/SolverForge/solverforge-bench/commit/49d9353c0db753753a1a94a478444fe837defc63))
+
+
+### Bug Fixes
+
+* **bench:** pin each suite to its own physical core ([3044447](https://github.com/SolverForge/solverforge-bench/commit/3044447e5d3a9677d459f0b53058d6cccd94874a))
+* route bare make to a help menu ([916178a](https://github.com/SolverForge/solverforge-bench/commit/916178a453d7ceb4de6b52bbdf3613b2c31e2d5f))
+
+
+### Documentation
+
+* align native SolverForge pin guidance with 0.31.4 ([93ec787](https://github.com/SolverForge/solverforge-bench/commit/93ec7871dfee6c951acb063a48b300bd71b602ff))
+* align native SolverForge pin guidance with 0.31.5 ([6aa5acc](https://github.com/SolverForge/solverforge-bench/commit/6aa5acc9d28d6ac1a7d215348003f69dc5ae2fa9))
+* align solver pin guidance with SolverForge 0.32.2, solverforge-py 0.8.2 and Timefold 2.9.0 ([89a8899](https://github.com/SolverForge/solverforge-bench/commit/89a88992a94395731c3f7d287bcdc199520a141a))
+* align solverforge-py pin guidance with 0.8.1 ([bdf328a](https://github.com/SolverForge/solverforge-bench/commit/bdf328ab1a81108d14bbbecd6816fdc4d001fe6a))
+* describe reference refresh and per-run input pinning ([e9b358c](https://github.com/SolverForge/solverforge-bench/commit/e9b358cfd04605c66783eb6b05d9355ac761ad69))
+* describe the huge-scale OR-Tools, PyVRP and delivery construction changes ([b8f7a89](https://github.com/SolverForge/solverforge-bench/commit/b8f7a893d64ff851e31c6401e7d8d7ba867e85c1))
+* describe the optimaru adapters and the CVRP default set ([9823b25](https://github.com/SolverForge/solverforge-bench/commit/9823b2574d48bc15b0afd44f7f7339ab8909a566))
+
+
 ## [0.1.7](https://github.com/SolverForge/solverforge-bench/compare/v0.1.6...v0.1.7) (2026-11-18)
 
 
