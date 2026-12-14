@@ -178,11 +178,11 @@ Every module in `src/solverforge_bench/` and its single ownership:
 
 | Spec | Category | Registered solvers | Default solvers | Default time limits | Native columns |
 | --- | --- | --- | --- | --- | --- |
-| `cvrp` | `list_variable` | `pyvrp`, `ortools`, `vroom`, `timefold`, `rustvrp`, `pyhygese`, `highs`, `solverforge`, `solverforge-py` | `pyvrp`, `ortools`, `timefold`, `pyhygese`, `highs`, `solverforge`, `solverforge-py` | `1`, `10`, `60` | none |
-| `employee-scheduling` | `scalar_variable` | `solverforge`, `solverforge-py`, `timefold`, `ortools`, `highs` | same as registered | `1`, `10`, `60` | `nurses`, `weeks`, `validator_model_delta`, `score_drift` |
-| `job-shop-scheduling` | `scalar_variable` | `solverforge`, `solverforge-py`, `timefold`, `ortools`, `highs` | same as registered | `1`, `10`, `60` | `num_jobs`, `num_machines`, `num_operations`, `source_family`, `known_best_makespan`, `lower_bound_makespan`, `upper_bound_makespan`, `makespan_gap_to_best`, `makespan_gap_to_reference` |
-| `hospital-scale` | `huge_scale` | `solverforge`, `timefold`, `ortools` | same as registered | `300` | `employees`, `shifts`, `generator_version`, `validator_model_delta`, `score_drift`, `unassigned_shifts`, `solver_metadata` |
-| `delivery-scale` | `huge_scale` | `solverforge`, `timefold`, `ortools`, `pyvrp` | same as registered | `300` | `deliveries`, `vehicles`, `generator_version`, `validator_model_delta`, `score_drift`, `unassigned_deliveries`, `solver_metadata` |
+| `cvrp` | `list_variable` | `pyvrp`, `ortools`, `vroom`, `timefold`, `rustvrp`, `pyhygese`, `highs`, `solverforge`, `solverforge-py`, `optimaru` | `pyvrp`, `ortools`, `timefold`, `highs`, `solverforge`, `solverforge-py`, `optimaru` | `1`, `10`, `60` | none |
+| `employee-scheduling` | `scalar_variable` | `solverforge`, `solverforge-py`, `timefold`, `ortools`, `highs`, `optimaru` | same as registered | `1`, `10`, `60` | `nurses`, `weeks`, `validator_model_delta`, `score_drift` |
+| `job-shop-scheduling` | `scalar_variable` | `solverforge`, `solverforge-py`, `timefold`, `ortools`, `highs`, `optimaru` | same as registered | `1`, `10`, `60` | `num_jobs`, `num_machines`, `num_operations`, `source_family`, `known_best_makespan`, `lower_bound_makespan`, `upper_bound_makespan`, `makespan_gap_to_best`, `makespan_gap_to_reference` |
+| `hospital-scale` | `huge_scale` | `solverforge`, `timefold`, `ortools`, `optimaru` | same as registered | `300` | `employees`, `shifts`, `generator_version`, `validator_model_delta`, `score_drift`, `unassigned_shifts`, `solver_metadata` |
+| `delivery-scale` | `huge_scale` | `solverforge`, `timefold`, `ortools`, `pyvrp`, `optimaru` | same as registered | `300` | `deliveries`, `vehicles`, `generator_version`, `validator_model_delta`, `score_drift`, `unassigned_deliveries`, `solver_metadata` |
 
 ## CVRP Adapter Shape
 
@@ -196,12 +196,16 @@ Every module in `src/solverforge_bench/` and its single ownership:
 - `main.py` is a tracked standalone inspection script that reads a single
   bundled `.vrp` file through `vrplib`; it is not part of the harness flow.
 - `solver/solver.py` registers `pyvrp`, `ortools`, `vroom`, `timefold`,
-  `rustvrp`, `pyhygese`, `highs`, `solverforge`, and `solverforge-py`.
+  `rustvrp`, `pyhygese`, `highs`, `solverforge`, `solverforge-py`, and
+  `optimaru`. `pyhygese` stays registered outside `DEFAULT_METHODS`.
 - Native solver builds are rooted in `solver/ortools/` (C++ Routing library
   executable with `PATH_CHEAPEST_ARC` + `GUIDED_LOCAL_SEARCH` and the time
   limit applied inside `RoutingSearchParameters`), `solver/rustvrp/`,
-  `solver/vroom/`, `solver/timefold/` (Java, Timefold `2.9.0`), and
-  `solver/solverforge/` (Rust/PyO3).
+  `solver/vroom/`, `solver/timefold/` (Java, Timefold `2.9.0`),
+  `solver/solverforge/` (Rust/PyO3), and `solver/optimaru/` (C++ executable on
+  optimaru's vehicle-routing use case: the rounded CVRPLIB matrix as travel
+  time, deadlines that cannot bind, and the use case's default configuration,
+  as optimaru's own CVRPLIB harness builds it).
 - The SolverForge CVRP manifest and committed registry lockfile target
   SolverForge `0.32.2`. `solve_cvrp` takes
   an optional `move_threads` evaluator count and reports
@@ -263,7 +267,10 @@ Every module in `src/solverforge_bench/` and its single ownership:
   native columns. Clean evaluations persist `validation_error = NULL`; real
   hard-constraint violations persist the exception text.
 - `solver/solver.py` registers `solverforge`, `solverforge-py`, `timefold`,
-  `ortools`, and `highs`. `instance_json.py` is the shared native-payload serializer
+  `ortools`, `highs`, and `optimaru`. `solver/optimaru/` is the C++ executable
+  on optimaru's employee-scheduling use case with a constraint assembly that
+  states the INRC-II terms and weights of `validation.py`; optional slots may
+  stay empty (`employee_unassign_moves`). `instance_json.py` is the shared native-payload serializer
   that emits `optimal` shift slots per requirement with `is_minimum` flags.
 - The SolverForge NRP manifest and committed registry lockfile target
   SolverForge `0.32.2`, with `serde`
@@ -329,7 +336,12 @@ Every module in `src/solverforge_bench/` and its single ownership:
   size, known optimum, lower/upper bounds, and makespan gap through native
   columns.
 - `solver/solver.py` registers `solverforge`, `solverforge-py`, `timefold`,
-  `ortools`, and `highs`. `instance_json.py` serializes the native payload.
+  `ortools`, `highs`, and `optimaru`. `instance_json.py` serializes the native
+  payload. optimaru ships no job-shop use case, so `solver/optimaru/` models
+  the problem on the engine's sequence shape: one list per machine, starts
+  derived from job and machine order, makespan as the soft score, and only
+  within-machine moves (2-opt, relocate, swap) with the engine's default
+  late-acceptance search.
 - The SolverForge JSSP manifest and committed registry lockfile target the
   published SolverForge facade, SolverForge Core, and SolverForge Scoring
   `0.32.2` crates.
@@ -409,6 +421,11 @@ Every module in `src/solverforge_bench/` and its single ownership:
   16 shifts on each side for nearby swaps. `solver.toml` sets only the seed and
   `non_reproducible` mode, so construction and local search are the
   SolverForge defaults.
+- `solver/optimaru/` is the C++ executable on optimaru's employee-scheduling
+  use case: its solver and plugin-calculator path with a constraint assembly
+  of the nine ruleset constraints at the validator's weights
+  (`make validate-hospital-scale-model-parity` pins the assembly and its
+  constants).
 - `solver/timefold/` is the Java fat JAR on Timefold `2.9.0`: an
   `allowsUnassigned` employee variable with the shared per-skill value range,
   stock default phases, seed `1`, and a `spentLimit` termination.
@@ -473,10 +490,14 @@ Every module in `src/solverforge_bench/` and its single ownership:
   `tw_late = max_end - service`, and one vehicle type with the fleet size,
   capacity, and a fixed departure. An infeasible PyVRP best goes to the
   validator and fails there.
+- `solver/optimaru/` is the C++ executable on optimaru's vehicle-routing use
+  case: capacity and time windows hard, unassigned deliveries medium, travel
+  time soft, with the validator's travel rule as both matrices and the use
+  case's default configuration.
 - `scripts/verify_model_parity.py`
   (`make validate-delivery-scale-model-parity`) requires the SolverForge and
   Timefold models to name the same four constraints, those two and OR-Tools to
-  carry the same unassigned-delivery weight, and all four models to use the
+  carry the same unassigned-delivery weight, and all five models to use the
   validator's travel rule.
 - The SolverForge and Timefold models start every route empty;
   `make verify-fair-start` checks the SolverForge `Vec::new()` routes, the
@@ -500,7 +521,9 @@ Every module in `src/solverforge_bench/` and its single ownership:
   report `<version>+git.<commit>`), Python `solverforge==0.8.2`,
   Timefold `2.9.0` (all five `pom.xml` files), OR-Tools `9.15.6755`
   (`ORTOOLS_VERSION` in the root Makefile), VROOM `1.15.0`
-  (`VROOM_VERSION`), rustvrp `vrp-cli 1.25.0` (adapter `Cargo.lock`), and
+  (`VROOM_VERSION`), rustvrp `vrp-cli 1.25.0` (adapter `Cargo.lock`),
+  optimaru `0.18.5` built from its open-source PyPI sdist (`OPTIMARU_VERSION`
+  and `OPTIMARU_SDIST_SHA256` in the root Makefile), and
   `pyvrp==0.14.1`, `hygese==0.1.0`, `highspy==1.16.1` (`pyproject.toml`).
 - Native and Python SolverForge adapters keep separate configuration files per
   workload; `make verify-solverforge-config-parity` enforces semantic

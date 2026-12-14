@@ -32,23 +32,26 @@
   scheduling benchmark, with source in `src/job_shop_bench/`, instances under
   `data/jsplib/`, a SolverForge Rust/PyO3 adapter under
   `solver/solverforge_jssp/`, a Timefold Java adapter under `solver/timefold/`,
-  and an OR-Tools C++ CP-SAT adapter under `solver/ortools/`.
+  an OR-Tools C++ CP-SAT adapter under `solver/ortools/`, and an optimaru C++
+  adapter under `solver/optimaru/`.
 - `huge-scale/hospital-scale/` contains the huge-scale category benchmark:
   synthetic hospital rostering with the solverforge-hospital ruleset at up to
   100,000 shifts and 10,000 employees. Source lives in `src/hospital_scale_bench/`,
   the hash-pinned generated corpus and hidden witnesses under `data/hospital/`,
   a SolverForge Rust/PyO3 adapter under `solver/solverforge_hospital/`, a
   Timefold Java adapter under `solver/timefold/`, and an OR-Tools C++ CP-SAT
-  adapter under `solver/ortools/`. It compares native `solverforge`,
-  `timefold`, and `ortools`.
+  adapter under `solver/ortools/`, and an optimaru C++ adapter under
+  `solver/optimaru/`. It compares native `solverforge`, `timefold`, `ortools`,
+  and `optimaru`.
 - `huge-scale/delivery-scale/` is the second huge-scale benchmark: synthetic
   delivery routing with time windows under the solverforge-deliveries ruleset
   at 10,000 stops. Source lives in `src/delivery_scale_bench/`, the hash-pinned
   corpus and hidden witnesses under `data/deliveries/`, a SolverForge Rust/PyO3
   adapter on the stock routing model under `solver/solverforge_deliveries/`, a
   Timefold Java adapter under `solver/timefold/`, an OR-Tools C++ routing
-  adapter under `solver/ortools/`, and a PyVRP adapter in `solver/pyvrp.py`.
-  It compares native `solverforge`, `timefold`, `ortools`, and `pyvrp`.
+  adapter under `solver/ortools/`, a PyVRP adapter in `solver/pyvrp.py`, and
+  an optimaru C++ adapter under `solver/optimaru/`. It compares native
+  `solverforge`, `timefold`, `ortools`, `pyvrp`, and `optimaru`.
   20,000 stops is the ceiling
   of SolverForge's dense routing matrices on this host; do not raise it.
   Corpus hashing and gzip JSON encoding for both huge-scale suites live in
@@ -90,7 +93,12 @@
   suites onto one CPU.
 - `make validate-cvrp` validates all bundled CVRP `.vrp`/`.sol` pairs.
 - `make build-cvrp` builds Python dependencies plus CVRP Timefold, SolverForge,
-  OR-Tools, rustvrp, and VROOM integrations.
+  OR-Tools, rustvrp, VROOM, and optimaru integrations.
+- Every suite's `optimaru` adapter compiles optimaru from its open-source PyPI
+  sdist, pinned by `OPTIMARU_VERSION` and checked against
+  `OPTIMARU_SDIST_SHA256` in the Makefile, through
+  `cmake/OptimaruEngine.cmake`. Never switch it to a prebuilt wheel or the
+  hosted optimaru API.
 - `make bench-cvrp-quick` builds CVRP native integrations, installs the exact
   SolverForge Python binding release, and runs a small sample. It uses the
   default CVRP solver set, including both native `solverforge` and
@@ -101,7 +109,7 @@
 - `make bench-cvrp-solverforge-quick-db` persists that same SolverForge-only
   CVRP smoke path after applying migrations.
 - `make build-employee-scheduling` builds Python dependencies plus employee
-  Timefold, SolverForge, and OR-Tools integrations.
+  Timefold, SolverForge, OR-Tools, and optimaru integrations.
 - `make bench-employee-scheduling-quick` runs a small INRC2 sample.
 - `make bench-employee-scheduling-quick-db` does the same quick
   employee-scheduling run, applies database migrations first, and persists the
@@ -113,10 +121,11 @@
 - `make validate-job-shop-scheduling` validates the bundled JSPLIB manifest and
   parser output.
 - `make build-job-shop-scheduling` builds the SolverForge JSSP Python extension,
-  the Timefold JSSP fat JAR, and the native OR-Tools JSSP executable.
+  the Timefold JSSP fat JAR, and the native OR-Tools and optimaru JSSP
+  executables.
 - `make bench-job-shop-scheduling-quick` runs the JSPLIB quick group for
-  `solverforge`, `solverforge-py`, `timefold`, `ortools`, and `highs` at 1s and
-  10s limits.
+  `solverforge`, `solverforge-py`, `timefold`, `ortools`, `highs`, and
+  `optimaru` at 1s and 10s limits.
 - `make bench-job-shop-scheduling-quick-db` does the same quick
   job-shop-scheduling run, applies database migrations first, and persists the
   run to PostgreSQL.

@@ -19,18 +19,21 @@ See `WIREFRAME.md` for the current as-built repository map.
   `solverforge-py` is the public Python-binding model path. `highs` runs the
   HiGHS C++ core through the pinned `highspy==1.16.1` wheel on a two-index
   MILP with single-commodity load flows over the rounded edge-weight matrix.
+  `optimaru` runs optimaru's own vehicle-routing use case as a native C++
+  executable. `pyhygese` stays registered for ad-hoc `--solver pyhygese` runs
+  but is not in the default set.
 - `scalar-variable/employee-scheduling/` is the nurse rostering benchmark. It
   uses the bundled INRC-II TXT corpus and compares `solverforge`,
-  `solverforge-py`, `timefold`, `ortools`, and `highs` on nurse-to-shift
-  assignments. The Python-binding path is a first-class default row for public
+  `solverforge-py`, `timefold`, `ortools`, `highs`, and `optimaru` on
+  nurse-to-shift assignments. The Python-binding path is a first-class default row for public
   scalar assignment-group coverage. `highs` mirrors the OR-Tools CP-SAT model
   (coverage, run-length bounds, weekends, requests) as a MILP with identical
   weights.
 - `scalar-variable/job-shop-scheduling/` is the job-shop scheduling benchmark. It
   uses the bundled classic JSPLIB corpus for machine scheduling with job
   precedence and disjunctive machine capacity constraints. It compares
-  `solverforge`, `solverforge-py`, `timefold`, `ortools`, and `highs` on
-  fixed-machine operation start times. The Python-binding path exercises list
+  `solverforge`, `solverforge-py`, `timefold`, `ortools`, `highs`, and
+  `optimaru` on fixed-machine operation start times. The Python-binding path exercises list
   variables, owner hooks, precedence hooks, and the public first-class list
   precedence/makespan constraint as a default comparison row.
   The SolverForge adapter is a Rust/PyO3 planning model, the Timefold adapter
@@ -42,15 +45,27 @@ See `WIREFRAME.md` for the current as-built repository map.
 - `huge-scale/hospital-scale/` is the huge-scale category (`huge_scale`): a
   synthetic hospital rostering problem with the solverforge-hospital ruleset at
   up to 100,000 shifts and 10,000 employees. It compares native `solverforge`,
-  `timefold`, and `ortools` (CP-SAT). Instances are generated, not official, so
+  `timefold`, `ortools` (CP-SAT), and `optimaru`. Instances are generated, not
+  official, so
   rows carry no reference value and compare on validator cost.
 - `huge-scale/delivery-scale/` is the second huge-scale benchmark: synthetic
   delivery routing with time windows under the solverforge-deliveries ruleset,
   at 10,000 stops on a fixed fleet. It compares native `solverforge` (the stock
-  SolverForge routing model), `timefold`, `ortools` (the routing library), and
-  `pyvrp`. 20,000 stops is the ceiling for
+  SolverForge routing model), `timefold`, `ortools` (the routing library),
+  `pyvrp`, and `optimaru`. 20,000 stops is the ceiling for
   SolverForge's routing model on this host: it holds two full stop-to-stop
   matrices, 6.4 GB at 20,000 stops and 40 GB at 50,000.
+
+`optimaru` is optimaru `0.18.5` compiled from its open-source (Apache-2.0)
+source: the Makefile downloads the PyPI sdist, checks its pinned SHA-256
+(`OPTIMARU_SDIST_SHA256`), and builds one native executable per suite from it
+(`cmake/OptimaruEngine.cmake`). Nothing calls a prebuilt wheel or optimaru's
+hosted API. CVRP, employee scheduling, hospital scale, and delivery scale run
+optimaru's own use cases (vehicle routing, employee scheduling) with
+constraints stated to the suite's validator; job-shop scheduling has no
+optimaru use case, so its adapter models the problem on the engine's sequence
+shape (one list per machine) with the engine's default search. Every optimaru
+row runs one search on one thread, like every other solver.
 
 ## Documentation Map
 
