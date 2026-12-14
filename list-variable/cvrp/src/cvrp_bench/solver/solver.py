@@ -37,7 +37,6 @@ DEFAULT_METHODS = [
     "pyvrp",
     "ortools",
     "timefold",
-    "pyhygese",
     "highs",
     "solverforge",
     "solverforge-py",
