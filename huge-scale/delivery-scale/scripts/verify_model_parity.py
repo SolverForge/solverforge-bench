@@ -2,10 +2,10 @@
 """Verify every delivery-scale solver model encodes the validator's ruleset.
 
 The SolverForge and Timefold models must name the same four constraints. They
-and the OR-Tools model carry the same unassigned-delivery weight. All four
-models (SolverForge, Timefold, OR-Tools, PyVRP) derive travel time from
-coordinates with the validator's rule: Euclidean metres over ``speed_mps``,
-rounded half up.
+and the OR-Tools model carry the same unassigned-delivery weight. All five
+models (SolverForge, Timefold, OR-Tools, PyVRP, optimaru) derive travel time
+from coordinates with the validator's rule: Euclidean metres over
+``speed_mps``, rounded half up.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ SOLVER_DIR = (
 RUST_SRC = SOLVER_DIR / "solverforge_deliveries" / "src"
 ORTOOLS_MAIN = SOLVER_DIR / "ortools" / "main.cc"
 PYVRP_WRAPPER = SOLVER_DIR / "pyvrp.py"
+OPTIMARU_MAIN = SOLVER_DIR / "optimaru" / "main.cpp"
 JAVA_ROOT = (
     SOLVER_DIR
     / "timefold"
@@ -56,11 +57,16 @@ TRAVEL_RULES = (
         "np.sqrt((dx * dx + dy * dy).astype(np.float64))",
     ),
     (PYVRP_WRAPPER, "np.floor(metres / SPEED_MPS + 0.5)"),
+    (
+        OPTIMARU_MAIN,
+        "std::floor(std::sqrt(static_cast<double>(dx * dx + dy * dy)) / speed_mps + 0.5)",
+    ),
 )
 SPEED_READS = (
     (RUST_SRC / "adapter.rs", "speed_mps: f64"),
     (JAVA_ROOT / "Main.java", "Depot.useSpeed(input.speedMps)"),
     (ORTOOLS_MAIN, 'instance.speed_mps = AsDouble(root.at("speed_mps"));'),
+    (OPTIMARU_MAIN, 'const json::value& speed = root.at("speed_mps");'),
 )
 
 
@@ -111,7 +117,7 @@ def main() -> int:
         return 1
     print(
         "delivery-scale model parity passed: 4 constraints, shared unassigned weight, "
-        "shared travel rule in 4 models"
+        "shared travel rule in 5 models"
     )
     return 0
 

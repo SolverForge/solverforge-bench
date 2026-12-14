@@ -96,6 +96,7 @@ def _source_checks(repo_root: Path) -> list[SourceCheck]:
     solverforge_domain = solverforge / "domain.rs"
     solverforge_constraints = solverforge / "constraints.rs"
     solverforge_py = employee_src / "solver" / "solverforge_py.py"
+    optimaru = employee_src / "solver" / "optimaru" / "main.cpp"
 
     return [
         SourceCheck(
@@ -305,6 +306,47 @@ def _source_checks(repo_root: Path) -> list[SourceCheck]:
                 'sequence_key_field="global_day"',
                 "same_value_conflicts = _same_value_conflicts(",
                 "if left_type not in forbidden_predecessors",
+            ),
+        ),
+        SourceCheck(
+            "optimaru",
+            "slots are one shift each, optional slots may stay empty, the use case's solver runs on its plugin calculator",
+            optimaru,
+            (
+                'root.at("shifts")',
+                'position.minimum = shift.at("is_minimum").as_bool()',
+                "config.employee_unassign_moves = true;",
+                "es::Solver(config).solve(schedule, calculator);",
+            ),
+        ),
+        SourceCheck(
+            "optimaru",
+            "hard constraints include minimum coverage, one shift per day, required skill, and forbidden succession",
+            optimaru,
+            (
+                '.emplace<EmptyPositions>("nrpMinimumCoverage", 1.0, optimaru::Level::Hard, true, data)',
+                ".emplace<OneShiftPerDay>(data)",
+                ".emplace<RequiredSkill>(data)",
+                ".emplace<InitialForbiddenSuccession>(data)",
+                ".emplace<AdjacentForbiddenSuccession>(data)",
+                "position.global_day == 0 && last.has_value()",
+                "next.forbidden_predecessor[previous.shift_type]",
+            ),
+        ),
+        SourceCheck(
+            "optimaru",
+            "soft objective weights match the shared validator",
+            optimaru,
+            (
+                '.emplace<EmptyPositions>("nrpOptionalCoverage", 30.0, optimaru::Level::Soft, false, data)',
+                'PerMemberCost("nrpShiftOffRequests", 10.0, optimaru::Level::Soft',
+                "cost += 20 * (nurse.min_assignments - total)",
+                "cost += 20 * (total - nurse.max_assignments)",
+                "nurse.min_consecutive_working, nurse.max_consecutive_working, 30",
+                "nurse.min_consecutive_off, nurse.max_consecutive_off, 30",
+                "shift_type_max_consecutive[type], 15",
+                "if (nurse.complete_weekends && saturday != sunday) cost += 30",
+                "cost += 30 * (weekends - nurse.max_working_weekends)",
             ),
         ),
     ]

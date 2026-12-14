@@ -22,9 +22,17 @@ AVAILABLE_METHODS = [
     "timefold",
     "ortools",
     "highs",
+    "optimaru",
     *thread_variant_methods(),
 ]
-DEFAULT_METHODS = ["solverforge", "solverforge-py", "timefold", "ortools", "highs"]
+DEFAULT_METHODS = [
+    "solverforge",
+    "solverforge-py",
+    "timefold",
+    "ortools",
+    "highs",
+    "optimaru",
+]
 _SOLVER_DIR = Path(__file__).resolve().parent
 
 
@@ -46,6 +54,12 @@ def _load_timefold() -> SolverFn:
     from employee_scheduling_bench.solver.timefold import solve_with_timefold
 
     return solve_with_timefold
+
+
+def _load_optimaru() -> SolverFn:
+    from employee_scheduling_bench.solver.optimaru import solve_with_optimaru
+
+    return solve_with_optimaru
 
 
 def solver_versions(methods: Iterable[str]) -> dict[str, SolverVersion]:
@@ -70,6 +84,9 @@ def solver_versions(methods: Iterable[str]) -> dict[str, SolverVersion]:
             _SOLVER_DIR / "ortools" / "target" / "employee_scheduling_ortools"
         ),
         "highs": python_distribution_version("highspy"),
+        "optimaru": executable_version(
+            _SOLVER_DIR / "optimaru" / "target" / "employee_scheduling_optimaru"
+        ),
         **{variant: native_solverforge for variant in thread_variant_methods()},
     }
     return versions_for_solvers(methods, resolvers)
@@ -95,6 +112,9 @@ def create_solver(method: str, *, time_limit: int = 60) -> SolverFn:
 
     if method == "timefold":
         return _load_timefold()
+
+    if method == "optimaru":
+        return _load_optimaru()
 
     solvers: dict[str, SolverFn] = {
         "ortools": solve_with_ortools,

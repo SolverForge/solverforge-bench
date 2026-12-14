@@ -35,6 +35,7 @@ JAVA_ROOT = (
 JAVA_CONSTRAINTS = JAVA_ROOT / "HospitalConstraintProvider.java"
 JAVA_MAIN = JAVA_ROOT / "Main.java"
 ORTOOLS_MAIN = SOLVER_DIR / "ortools" / "main.cc"
+OPTIMARU_MAIN = SOLVER_DIR / "optimaru" / "main.cpp"
 
 CONSTRAINTS = {
     "assigned_shift",
@@ -47,6 +48,28 @@ CONSTRAINTS = {
     "desired_day",
     "balance_assignments",
 }
+OPTIMARU_WEIGHTS = {
+    "kMinimumRestMinutes": validation.MINIMUM_REST_MINUTES,
+    "kRequiredSkillHard": 10,
+    "kStructuralMinuteHard": 20,
+    "kOneShiftPerDayHard": 20,
+    "kPreferenceSoft": validation.PREFERENCE_WEIGHT,
+}
+# The optimaru assembly: one component per ruleset constraint, in this order
+# (assigned_shift, required_skill, overlapping_shift, minimum_rest,
+# one_shift_per_day, unavailable_employee, undesired_day, desired_day,
+# balance_assignments).
+OPTIMARU_ASSEMBLY = (
+    ".emplace<es::UnassignedShiftsCost>(1.0)",
+    ".emplace<RequiredSkill>(data)",
+    ".emplace<es::ShiftOverlapCost>(kStructuralMinuteHard)",
+    ".emplace<es::MinRestCost>(kStructuralMinuteHard, kMinimumRestMinutes)",
+    ".emplace<OneShiftPerTouchedDay>(data)",
+    ".emplace<UnavailableMinutes>(data)",
+    ".emplace<UndesiredDays>(data)",
+    ".emplace<DesiredDays>(data)",
+    ".emplace<SquaredShiftCount>()",
+)
 ORTOOLS_WEIGHTS = {
     "MINIMUM_REST_MINUTES": validation.MINIMUM_REST_MINUTES,
     "PREFERENCE_SOFT": validation.PREFERENCE_WEIGHT,
@@ -73,6 +96,16 @@ def cpp_constants(text: str) -> dict[str, int]:
         name: int(value.replace("'", ""))
         for name, value in re.findall(r"constexpr int64_t ([A-Z_]+) = ([\d']+);", text)
         if name in ORTOOLS_WEIGHTS
+    }
+
+
+def optimaru_constants(text: str) -> dict[str, int]:
+    return {
+        name: int(float(value))
+        for name, value in re.findall(
+            r"constexpr (?:double|std::int64_t) (k[A-Za-z]+) = ([\d.]+);", text
+        )
+        if name in OPTIMARU_WEIGHTS
     }
 
 
@@ -113,6 +146,18 @@ def main() -> int:
     if 'root.at("skill_candidates")' not in ortools:
         errors.append("OR-Tools adapter must read the shared skill_candidates domain")
 
+    optimaru = OPTIMARU_MAIN.read_text(encoding="utf-8")
+    if optimaru_constants(optimaru) != OPTIMARU_WEIGHTS:
+        errors.append(
+            f"optimaru weights {optimaru_constants(optimaru)} differ from {OPTIMARU_WEIGHTS}"
+        )
+    position = -1
+    for component in OPTIMARU_ASSEMBLY:
+        found = optimaru.find(component)
+        if found <= position:
+            errors.append(f"optimaru assembly must contain, in order: {component}")
+        position = max(position, found)
+
     if "skill_candidates" not in RUST_ADAPTER.read_text(encoding="utf-8"):
         errors.append(
             "SolverForge adapter must read the shared skill_candidates domain"
@@ -126,7 +171,7 @@ def main() -> int:
         return 1
     print(
         "hospital-scale model parity passed: 9 constraints, identical weights, "
-        "OR-Tools rest and preference constants"
+        "OR-Tools rest and preference constants, optimaru assembly"
     )
     return 0
 

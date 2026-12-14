@@ -7,7 +7,8 @@ module ChartHelper
     "pyhygese" => "#d28b18",
     "rustvrp" => "#64748b",
     "highs" => "#0f766e",
-    "vroom" => "#c026d3"
+    "vroom" => "#c026d3",
+    "optimaru" => "#ea580c"
   }.freeze
 
   def solver_color(solver)

@@ -4,6 +4,7 @@ from typing import Callable, Iterable
 
 from cvrp_bench.domain.models import Instance
 from cvrp_bench.solver.highs import solve_with_highs
+from cvrp_bench.solver.optimaru import solve_with_optimaru
 from cvrp_bench.solver.ortools import solve_with_ortools
 from cvrp_bench.solver.pyhygese import solve_with_pyhygese
 from cvrp_bench.solver.pyvrp import solve_with_pyvrp
@@ -29,6 +30,7 @@ AVAILABLE_METHODS = [
     "highs",
     "solverforge",
     "solverforge-py",
+    "optimaru",
     *thread_variant_methods(),
 ]
 DEFAULT_METHODS = [
@@ -39,6 +41,7 @@ DEFAULT_METHODS = [
     "highs",
     "solverforge",
     "solverforge-py",
+    "optimaru",
 ]
 
 
@@ -97,6 +100,9 @@ def solver_versions(methods: Iterable[str]) -> dict[str, SolverVersion]:
             runtime_paths=[_SOLVER_DIR / "rustvrp" / "target" / "cvrp_rustvrp"],
         ),
         "pyhygese": python_distribution_version("hygese"),
+        "optimaru": executable_version(
+            _SOLVER_DIR / "optimaru" / "target" / "cvrp_optimaru"
+        ),
         "highs": python_distribution_version("highspy"),
         "solverforge": native_solverforge,
         "solverforge-py": python_distribution_version(
@@ -114,7 +120,7 @@ def create_solver(method: str, *, time_limit: int = 60) -> SolverFn:
 
     Args:
         method: One of 'pyvrp', 'ortools', 'vroom', 'timefold', 'rustvrp',
-            'pyhygese', 'solverforge', 'solverforge-py'
+            'pyhygese', 'highs', 'solverforge', 'solverforge-py', 'optimaru'
         time_limit: Maximum solve time in seconds
 
 
@@ -151,6 +157,7 @@ def create_solver(method: str, *, time_limit: int = 60) -> SolverFn:
         "vroom": solve_with_vroom,
         "pyhygese": solve_with_pyhygese,
         "highs": solve_with_highs,
+        "optimaru": solve_with_optimaru,
     }
 
     return solvers[method]

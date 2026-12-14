@@ -16,8 +16,8 @@ from solverforge_bench.solver_versions import (
 )
 
 SolverFn = Callable[[Instance, int], SolverResult]
-AVAILABLE_METHODS = ["solverforge", "timefold", "ortools", "pyvrp"]
-DEFAULT_METHODS = ["solverforge", "timefold", "ortools", "pyvrp"]
+AVAILABLE_METHODS = ["solverforge", "timefold", "ortools", "pyvrp", "optimaru"]
+DEFAULT_METHODS = ["solverforge", "timefold", "ortools", "pyvrp", "optimaru"]
 _SOLVER_DIR = Path(__file__).resolve().parent
 
 
@@ -45,6 +45,12 @@ def _load_pyvrp() -> SolverFn:
     return solve_with_pyvrp
 
 
+def _load_optimaru() -> SolverFn:
+    from delivery_scale_bench.solver.optimaru import solve_with_optimaru
+
+    return solve_with_optimaru
+
+
 def solver_versions(methods: Iterable[str]) -> dict[str, SolverVersion]:
     resolvers = {
         "solverforge": cargo_dependency_version(
@@ -65,6 +71,9 @@ def solver_versions(methods: Iterable[str]) -> dict[str, SolverVersion]:
             _SOLVER_DIR / "ortools" / "target" / "delivery_scale_ortools"
         ),
         "pyvrp": python_distribution_version("pyvrp"),
+        "optimaru": executable_version(
+            _SOLVER_DIR / "optimaru" / "target" / "delivery_scale_optimaru"
+        ),
     }
     return versions_for_solvers(methods, resolvers)
 
@@ -78,6 +87,8 @@ def create_solver(method: str, *, time_limit: int = 300) -> SolverFn:
         return _load_ortools()
     if method == "pyvrp":
         return _load_pyvrp()
+    if method == "optimaru":
+        return _load_optimaru()
     raise ValueError(
         f"Unknown method '{method}'. Available: {', '.join(AVAILABLE_METHODS)}"
     )

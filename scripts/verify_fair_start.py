@@ -59,6 +59,20 @@ BANNED_PATTERNS = [
     "set_stop_after_first_solution(true)",
 ]
 
+# The native optimaru adapters, one per suite, compiled from the pinned
+# open-source sdist; each Python wrapper sits beside its main.cpp.
+OPTIMARU_NATIVE_MAINS = [
+    REPO_ROOT / "list-variable/cvrp/src/cvrp_bench/solver/optimaru/main.cpp",
+    REPO_ROOT
+    / "scalar-variable/employee-scheduling/src/employee_scheduling_bench/solver/optimaru/main.cpp",
+    REPO_ROOT
+    / "scalar-variable/job-shop-scheduling/src/job_shop_bench/solver/optimaru/main.cpp",
+    REPO_ROOT
+    / "huge-scale/hospital-scale/src/hospital_scale_bench/solver/optimaru/main.cpp",
+    REPO_ROOT
+    / "huge-scale/delivery-scale/src/delivery_scale_bench/solver/optimaru/main.cpp",
+]
+
 PYTHON_SOLVER_WRAPPERS = [
     REPO_ROOT / "list-variable/cvrp/src/cvrp_bench/solver/pyvrp.py",
     REPO_ROOT / "list-variable/cvrp/src/cvrp_bench/solver/pyhygese.py",
@@ -100,6 +114,7 @@ PYTHON_SOLVER_WRAPPERS = [
     REPO_ROOT
     / "huge-scale/delivery-scale/src/delivery_scale_bench/solver/ortools/__init__.py",
     REPO_ROOT / "huge-scale/delivery-scale/src/delivery_scale_bench/solver/pyvrp.py",
+    *(path.parent / "__init__.py" for path in OPTIMARU_NATIVE_MAINS),
 ]
 
 
@@ -352,6 +367,26 @@ def check_runtime_witness_wrappers() -> list[Violation]:
             "delivery-scale OR-Tools must report the routing hint check in its native witness",
         )
     )
+    for optimaru_main in OPTIMARU_NATIVE_MAINS:
+        for needle, message in (
+            (
+                'output["fair_start_witness"] = std::move(witness);',
+                "optimaru must return its native fair-start witness",
+            ),
+            (
+                (
+                    "config.parallel_solver_count = 1;"
+                    if "jssp::" not in optimaru_main.read_text(encoding="utf-8")
+                    else "optimaru::Solver<jssp::Shop> solver(settings);"
+                ),
+                "optimaru must run one search on one worker",
+            ),
+            (
+                'witness["parallel_solver_count"] = 1;',
+                "optimaru must report its single worker in the native witness",
+            ),
+        ):
+            violations.extend(require_contains(optimaru_main, needle, message))
     return violations
 
 

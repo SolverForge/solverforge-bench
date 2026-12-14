@@ -75,28 +75,43 @@ CVRP_TIMEFOLD_POM := $(CVRP_ROOT)/src/cvrp_bench/solver/timefold/pom.xml
 CVRP_ORTOOLS_DIR := $(CVRP_ROOT)/src/cvrp_bench/solver/ortools
 CVRP_RUSTVRP_DIR := $(CVRP_ROOT)/src/cvrp_bench/solver/rustvrp
 CVRP_VROOM_DIR := $(CVRP_ROOT)/src/cvrp_bench/solver/vroom
+CVRP_OPTIMARU_DIR := $(CVRP_ROOT)/src/cvrp_bench/solver/optimaru
 
 EMPLOYEE_ROOT := scalar-variable/employee-scheduling
 EMPLOYEE_SOLVERFORGE_DIR := $(EMPLOYEE_ROOT)/src/employee_scheduling_bench/solver/solverforge_nrp
 EMPLOYEE_TIMEFOLD_POM := $(EMPLOYEE_ROOT)/src/employee_scheduling_bench/solver/timefold/pom.xml
 EMPLOYEE_ORTOOLS_DIR := $(EMPLOYEE_ROOT)/src/employee_scheduling_bench/solver/ortools
+EMPLOYEE_OPTIMARU_DIR := $(EMPLOYEE_ROOT)/src/employee_scheduling_bench/solver/optimaru
 JOBSHOP_ROOT := scalar-variable/job-shop-scheduling
 JOBSHOP_SOLVERFORGE_DIR := $(JOBSHOP_ROOT)/src/job_shop_bench/solver/solverforge_jssp
 JOBSHOP_TIMEFOLD_POM := $(JOBSHOP_ROOT)/src/job_shop_bench/solver/timefold/pom.xml
 JOBSHOP_ORTOOLS_DIR := $(JOBSHOP_ROOT)/src/job_shop_bench/solver/ortools
+JOBSHOP_OPTIMARU_DIR := $(JOBSHOP_ROOT)/src/job_shop_bench/solver/optimaru
 HOSPITAL_SCALE_ROOT := huge-scale/hospital-scale
 HOSPITAL_SCALE_SOLVERFORGE_DIR := $(HOSPITAL_SCALE_ROOT)/src/hospital_scale_bench/solver/solverforge_hospital
 HOSPITAL_SCALE_TIMEFOLD_POM := $(HOSPITAL_SCALE_ROOT)/src/hospital_scale_bench/solver/timefold/pom.xml
 HOSPITAL_SCALE_ORTOOLS_DIR := $(HOSPITAL_SCALE_ROOT)/src/hospital_scale_bench/solver/ortools
+HOSPITAL_SCALE_OPTIMARU_DIR := $(HOSPITAL_SCALE_ROOT)/src/hospital_scale_bench/solver/optimaru
 DELIVERY_SCALE_ROOT := huge-scale/delivery-scale
 DELIVERY_SCALE_SOLVERFORGE_DIR := $(DELIVERY_SCALE_ROOT)/src/delivery_scale_bench/solver/solverforge_deliveries
 DELIVERY_SCALE_TIMEFOLD_POM := $(DELIVERY_SCALE_ROOT)/src/delivery_scale_bench/solver/timefold/pom.xml
 DELIVERY_SCALE_ORTOOLS_DIR := $(DELIVERY_SCALE_ROOT)/src/delivery_scale_bench/solver/ortools
+DELIVERY_SCALE_OPTIMARU_DIR := $(DELIVERY_SCALE_ROOT)/src/delivery_scale_bench/solver/optimaru
 DASH_ROOT := dash
 ORTOOLS_VERSION ?= 9.15.6755
 ORTOOLS_ARCHIVE ?= or-tools_amd64_opensuse-leap_cpp_v$(ORTOOLS_VERSION).tar.gz
 ORTOOLS_URL ?= https://github.com/google/or-tools/releases/download/v9.15/$(ORTOOLS_ARCHIVE)
 ORTOOLS_ROOT ?= $(CURDIR)/build/ortools/or-tools_x86_64_openSUSE-15.6_cpp_v$(ORTOOLS_VERSION)
+# optimaru: the open-source (Apache-2.0) sdist of one pinned release, compiled
+# locally into each suite's native adapter. Built from source on purpose: the
+# adapters run the published engine code on this machine, never a prebuilt
+# wheel and never optimaru's hosted API.
+OPTIMARU_VERSION ?= 0.18.5
+OPTIMARU_SDIST ?= optimaru-$(OPTIMARU_VERSION).tar.gz
+OPTIMARU_SDIST_URL ?= https://files.pythonhosted.org/packages/b2/0b/f78d8e8a96d560643b6e6d81d7fedbf1770a25c931a86c2ab70a83d6601c/$(OPTIMARU_SDIST)
+OPTIMARU_SDIST_SHA256 ?= 5e5ab99bc5a94ac511b8d336df778d8e08ffe8b3aefdc794de0d77a85653e755
+OPTIMARU_ROOT ?= $(CURDIR)/build/optimaru/optimaru-$(OPTIMARU_VERSION)
+OPTIMARU_CMAKE_ARGS = -DCMAKE_BUILD_TYPE=Release -DCMAKE_MODULE_PATH="$(CURDIR)/cmake" -DOPTIMARU_ROOT="$(OPTIMARU_ROOT)"
 VROOM_VERSION ?= 1.15.0
 VROOM_REPO ?= https://github.com/VROOM-Project/vroom.git
 VROOM_SOURCE_DIR := $(CURDIR)/build/vroom/vroom-$(VROOM_VERSION)
@@ -105,9 +120,9 @@ JAVA_HOME_FOR_MAVEN ?= $(shell dirname "$$(dirname "$$(readlink -f "$$(command -
 MAVEN_ENV := JAVA_HOME="$(JAVA_HOME_FOR_MAVEN)" PATH="$(JAVA_HOME_FOR_MAVEN)/bin:$(PATH)"
 
 .PHONY: \
-	help banner venv install-python-deps build-cvrp build-cvrp-python-deps build-cvrp-solverforge build-cvrp-timefold build-cvrp-ortools build-cvrp-rustvrp build-cvrp-vroom \
-	build-employee-scheduling build-employee-scheduling-solverforge build-employee-scheduling-timefold build-employee-scheduling-ortools \
-	build-job-shop-scheduling build-job-shop-scheduling-solverforge build-job-shop-scheduling-timefold build-job-shop-scheduling-ortools \
+	help banner venv install-python-deps build-cvrp build-cvrp-python-deps build-cvrp-solverforge build-cvrp-timefold build-cvrp-ortools build-cvrp-rustvrp build-cvrp-vroom build-cvrp-optimaru \
+	build-employee-scheduling build-employee-scheduling-solverforge build-employee-scheduling-timefold build-employee-scheduling-ortools build-employee-scheduling-optimaru \
+	build-job-shop-scheduling build-job-shop-scheduling-solverforge build-job-shop-scheduling-timefold build-job-shop-scheduling-ortools build-job-shop-scheduling-optimaru \
 	bench-cvrp bench-cvrp-db bench-cvrp-quick bench-cvrp-quick-db \
 	bench-cvrp-solverforge bench-cvrp-solverforge-db \
 	bench-cvrp-solverforge-quick bench-cvrp-solverforge-quick-db \
@@ -119,9 +134,9 @@ MAVEN_ENV := JAVA_HOME="$(JAVA_HOME_FOR_MAVEN)" PATH="$(JAVA_HOME_FOR_MAVEN)/bin
 	bench-job-shop-scheduling-quick bench-job-shop-scheduling-quick-db \
 	bench-job-shop-scheduling-solverforge bench-job-shop-scheduling-solverforge-db \
 	bench-job-shop-scheduling-solverforge-quick bench-job-shop-scheduling-solverforge-quick-db \
-	build-hospital-scale build-hospital-scale-solverforge build-hospital-scale-timefold build-hospital-scale-ortools \
+	build-hospital-scale build-hospital-scale-solverforge build-hospital-scale-timefold build-hospital-scale-ortools build-hospital-scale-optimaru \
 	bench-hospital-scale bench-hospital-scale-db bench-hospital-scale-quick bench-hospital-scale-quick-db \
-	build-delivery-scale build-delivery-scale-solverforge build-delivery-scale-timefold build-delivery-scale-ortools \
+	build-delivery-scale build-delivery-scale-solverforge build-delivery-scale-timefold build-delivery-scale-ortools build-delivery-scale-optimaru \
 	bench-delivery-scale bench-delivery-scale-db bench-delivery-scale-quick bench-delivery-scale-quick-db \
 	bench-nightly-db bench-nightly-manual \
 	reaudit-legacy-publication \
@@ -310,7 +325,14 @@ $(VROOM_SOURCE_DIR)/src/makefile:
 $(VROOM_BINARY): $(VROOM_SOURCE_DIR)/src/makefile
 	$(MAKE) -C "$(VROOM_SOURCE_DIR)/src" USE_ROUTING=false ../bin/vroom
 
-build-cvrp: banner install-python-deps build-cvrp-timefold build-cvrp-solverforge build-cvrp-ortools build-cvrp-rustvrp build-cvrp-vroom
+$(OPTIMARU_ROOT)/PKG-INFO:
+	mkdir -p build/optimaru
+	curl -L --fail --retry 3 -o build/optimaru/$(OPTIMARU_SDIST) "$(OPTIMARU_SDIST_URL)"
+	echo "$(OPTIMARU_SDIST_SHA256)  build/optimaru/$(OPTIMARU_SDIST)" | sha256sum --check --strict
+	tar -xzf build/optimaru/$(OPTIMARU_SDIST) -C build/optimaru
+	test -f "$@"
+
+build-cvrp: banner install-python-deps build-cvrp-timefold build-cvrp-solverforge build-cvrp-ortools build-cvrp-rustvrp build-cvrp-vroom build-cvrp-optimaru
 
 build-cvrp-python-deps: install-python-deps
 
@@ -326,6 +348,12 @@ build-cvrp-ortools: banner $(ORTOOLS_ROOT)/lib64/cmake/ortools/ortoolsConfig.cma
 build-cvrp-rustvrp: banner
 	cd $(CVRP_RUSTVRP_DIR) && cargo build --release --locked
 	cp $(CVRP_RUSTVRP_DIR)/target/release/cvrp_rustvrp $(CVRP_RUSTVRP_DIR)/target/
+
+build-cvrp-optimaru: banner $(OPTIMARU_ROOT)/PKG-INFO
+	cmake -S $(CVRP_OPTIMARU_DIR) -B build/cvrp-optimaru $(OPTIMARU_CMAKE_ARGS)
+	cmake --build build/cvrp-optimaru --parallel
+	mkdir -p $(CVRP_OPTIMARU_DIR)/target
+	cp build/cvrp-optimaru/cvrp_optimaru $(CVRP_OPTIMARU_DIR)/target/
 
 build-cvrp-vroom: banner $(VROOM_BINARY)
 	mkdir -p $(CVRP_VROOM_DIR)/target
@@ -373,10 +401,16 @@ thread-study-report: banner
 validate-cvrp: banner
 	cd $(CVRP_ROOT) && PYTHONPATH=src "$(PYTHON)" scripts/validate_all.py
 
-build-employee-scheduling: banner install-python-deps build-employee-scheduling-timefold build-employee-scheduling-solverforge build-employee-scheduling-ortools
+build-employee-scheduling: banner install-python-deps build-employee-scheduling-timefold build-employee-scheduling-solverforge build-employee-scheduling-ortools build-employee-scheduling-optimaru
 
 build-employee-scheduling-timefold: banner
 	$(MAVEN_ENV) mvn -f $(EMPLOYEE_TIMEFOLD_POM) package -q
+
+build-employee-scheduling-optimaru: banner $(OPTIMARU_ROOT)/PKG-INFO
+	cmake -S $(EMPLOYEE_OPTIMARU_DIR) -B build/employee-scheduling-optimaru $(OPTIMARU_CMAKE_ARGS)
+	cmake --build build/employee-scheduling-optimaru --parallel
+	mkdir -p $(EMPLOYEE_OPTIMARU_DIR)/target
+	cp build/employee-scheduling-optimaru/employee_scheduling_optimaru $(EMPLOYEE_OPTIMARU_DIR)/target/
 
 build-employee-scheduling-ortools: banner $(ORTOOLS_ROOT)/lib64/cmake/ortools/ortoolsConfig.cmake
 	cmake -S $(EMPLOYEE_ORTOOLS_DIR) -B build/employee-scheduling-ortools -DCMAKE_PREFIX_PATH="$(ORTOOLS_ROOT)" -DORTOOLS_ROOT="$(ORTOOLS_ROOT)"
@@ -451,7 +485,7 @@ normalize-results: banner
 	"$(PYTHON)" scripts/normalize_results.py --input "$(INPUT)" --output "$(OUTPUT)" $(ARGS)
 
 
-build-job-shop-scheduling: banner install-python-deps build-job-shop-scheduling-solverforge build-job-shop-scheduling-timefold build-job-shop-scheduling-ortools
+build-job-shop-scheduling: banner install-python-deps build-job-shop-scheduling-solverforge build-job-shop-scheduling-timefold build-job-shop-scheduling-ortools build-job-shop-scheduling-optimaru
 
 build-job-shop-scheduling-solverforge: banner install-python-deps verify-solverforge-config-parity
 	cd $(JOBSHOP_SOLVERFORGE_DIR) && maturin build --release --locked -i "$(PYTHON)"
@@ -459,6 +493,12 @@ build-job-shop-scheduling-solverforge: banner install-python-deps verify-solverf
 
 build-job-shop-scheduling-timefold: banner
 	$(MAVEN_ENV) mvn -f $(JOBSHOP_TIMEFOLD_POM) package -q
+
+build-job-shop-scheduling-optimaru: banner $(OPTIMARU_ROOT)/PKG-INFO
+	cmake -S $(JOBSHOP_OPTIMARU_DIR) -B build/job-shop-scheduling-optimaru $(OPTIMARU_CMAKE_ARGS)
+	cmake --build build/job-shop-scheduling-optimaru --parallel
+	mkdir -p $(JOBSHOP_OPTIMARU_DIR)/target
+	cp build/job-shop-scheduling-optimaru/job_shop_scheduling_optimaru $(JOBSHOP_OPTIMARU_DIR)/target/
 
 build-job-shop-scheduling-ortools: banner $(ORTOOLS_ROOT)/lib64/cmake/ortools/ortoolsConfig.cmake
 	cmake -S $(JOBSHOP_ORTOOLS_DIR) -B build/job-shop-scheduling-ortools -DCMAKE_PREFIX_PATH="$(ORTOOLS_ROOT)" -DORTOOLS_ROOT="$(ORTOOLS_ROOT)"
@@ -493,7 +533,7 @@ bench-job-shop-scheduling-solverforge-quick-db: build-job-shop-scheduling-solver
 validate-job-shop-scheduling: banner
 	cd $(JOBSHOP_ROOT) && PYTHONPATH=../../src:src "$(PYTHON)" scripts/validate_all.py
 
-build-hospital-scale: banner install-python-deps build-hospital-scale-solverforge build-hospital-scale-timefold build-hospital-scale-ortools
+build-hospital-scale: banner install-python-deps build-hospital-scale-solverforge build-hospital-scale-timefold build-hospital-scale-ortools build-hospital-scale-optimaru
 
 build-hospital-scale-solverforge: banner install-python-deps
 	cd $(HOSPITAL_SCALE_SOLVERFORGE_DIR) && maturin build --release --locked -i "$(PYTHON)"
@@ -507,6 +547,12 @@ build-hospital-scale-ortools: banner $(ORTOOLS_ROOT)/lib64/cmake/ortools/ortools
 	cmake --build build/hospital-scale-ortools --parallel
 	mkdir -p $(HOSPITAL_SCALE_ORTOOLS_DIR)/target
 	cp build/hospital-scale-ortools/hospital_scale_ortools $(HOSPITAL_SCALE_ORTOOLS_DIR)/target/
+
+build-hospital-scale-optimaru: banner $(OPTIMARU_ROOT)/PKG-INFO
+	cmake -S $(HOSPITAL_SCALE_OPTIMARU_DIR) -B build/hospital-scale-optimaru $(OPTIMARU_CMAKE_ARGS)
+	cmake --build build/hospital-scale-optimaru --parallel
+	mkdir -p $(HOSPITAL_SCALE_OPTIMARU_DIR)/target
+	cp build/hospital-scale-optimaru/hospital_scale_optimaru $(HOSPITAL_SCALE_OPTIMARU_DIR)/target/
 
 bench-hospital-scale: build-hospital-scale
 	$(PINNED_HOSPITAL_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py hospital-scale $(BENCH_CONFIG_ARG) --dataset-set canonical --time-limits 300 $(BENCH_ARGS)
@@ -527,7 +573,7 @@ validate-hospital-scale: banner
 validate-hospital-scale-model-parity: banner
 	PYTHONPATH=src:$(HOSPITAL_SCALE_ROOT)/src "$(PYTHON)" $(HOSPITAL_SCALE_ROOT)/scripts/verify_model_parity.py
 
-build-delivery-scale: banner install-python-deps build-delivery-scale-solverforge build-delivery-scale-timefold build-delivery-scale-ortools
+build-delivery-scale: banner install-python-deps build-delivery-scale-solverforge build-delivery-scale-timefold build-delivery-scale-ortools build-delivery-scale-optimaru
 
 build-delivery-scale-solverforge: banner install-python-deps
 	cd $(DELIVERY_SCALE_SOLVERFORGE_DIR) && maturin build --release --locked -i "$(PYTHON)"
@@ -541,6 +587,12 @@ build-delivery-scale-ortools: banner $(ORTOOLS_ROOT)/lib64/cmake/ortools/ortools
 	cmake --build build/delivery-scale-ortools --parallel
 	mkdir -p $(DELIVERY_SCALE_ORTOOLS_DIR)/target
 	cp build/delivery-scale-ortools/delivery_scale_ortools $(DELIVERY_SCALE_ORTOOLS_DIR)/target/
+
+build-delivery-scale-optimaru: banner $(OPTIMARU_ROOT)/PKG-INFO
+	cmake -S $(DELIVERY_SCALE_OPTIMARU_DIR) -B build/delivery-scale-optimaru $(OPTIMARU_CMAKE_ARGS)
+	cmake --build build/delivery-scale-optimaru --parallel
+	mkdir -p $(DELIVERY_SCALE_OPTIMARU_DIR)/target
+	cp build/delivery-scale-optimaru/delivery_scale_optimaru $(DELIVERY_SCALE_OPTIMARU_DIR)/target/
 
 bench-delivery-scale: build-delivery-scale
 	$(PINNED_DELIVERY_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py delivery-scale $(BENCH_CONFIG_ARG) --dataset-set canonical --time-limits 300 $(BENCH_ARGS)

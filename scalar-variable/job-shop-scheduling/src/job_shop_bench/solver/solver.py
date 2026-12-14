@@ -15,8 +15,22 @@ from solverforge_bench.solver_versions import (
     versions_for_solvers,
 )
 
-AVAILABLE_METHODS = ["solverforge", "solverforge-py", "timefold", "ortools", "highs"]
-DEFAULT_METHODS = ["solverforge", "solverforge-py", "timefold", "ortools", "highs"]
+AVAILABLE_METHODS = [
+    "solverforge",
+    "solverforge-py",
+    "timefold",
+    "ortools",
+    "highs",
+    "optimaru",
+]
+DEFAULT_METHODS = [
+    "solverforge",
+    "solverforge-py",
+    "timefold",
+    "ortools",
+    "highs",
+    "optimaru",
+]
 _SOLVER_DIR = Path(__file__).resolve().parent
 
 
@@ -46,6 +60,11 @@ def create_solver(
     if method == "highs":
         return solve_with_highs
 
+    if method == "optimaru":
+        from job_shop_bench.solver.optimaru import solve_with_optimaru
+
+        return solve_with_optimaru
+
     return solve_with_ortools
 
 
@@ -70,5 +89,8 @@ def solver_versions(solvers: list[str]) -> dict[str, SolverVersion]:
             _SOLVER_DIR / "ortools" / "target" / "job_shop_scheduling_ortools"
         ),
         "highs": python_distribution_version("highspy"),
+        "optimaru": executable_version(
+            _SOLVER_DIR / "optimaru" / "target" / "job_shop_scheduling_optimaru"
+        ),
     }
     return versions_for_solvers(solvers, resolvers)

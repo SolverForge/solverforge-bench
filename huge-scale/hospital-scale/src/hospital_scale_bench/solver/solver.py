@@ -15,8 +15,8 @@ from solverforge_bench.solver_versions import (
 )
 
 SolverFn = Callable[[Instance, int], SolverResult]
-AVAILABLE_METHODS = ["solverforge", "timefold", "ortools"]
-DEFAULT_METHODS = ["solverforge", "timefold", "ortools"]
+AVAILABLE_METHODS = ["solverforge", "timefold", "ortools", "optimaru"]
+DEFAULT_METHODS = ["solverforge", "timefold", "ortools", "optimaru"]
 _SOLVER_DIR = Path(__file__).resolve().parent
 
 
@@ -38,6 +38,12 @@ def _load_ortools() -> SolverFn:
     return solve_with_ortools
 
 
+def _load_optimaru() -> SolverFn:
+    from hospital_scale_bench.solver.optimaru import solve_with_optimaru
+
+    return solve_with_optimaru
+
+
 def solver_versions(methods: Iterable[str]) -> dict[str, SolverVersion]:
     resolvers = {
         "solverforge": cargo_dependency_version(
@@ -57,6 +63,9 @@ def solver_versions(methods: Iterable[str]) -> dict[str, SolverVersion]:
         "ortools": executable_version(
             _SOLVER_DIR / "ortools" / "target" / "hospital_scale_ortools"
         ),
+        "optimaru": executable_version(
+            _SOLVER_DIR / "optimaru" / "target" / "hospital_scale_optimaru"
+        ),
     }
     return versions_for_solvers(methods, resolvers)
 
@@ -68,6 +77,8 @@ def create_solver(method: str, *, time_limit: int = 60) -> SolverFn:
         return _load_timefold()
     if method == "ortools":
         return _load_ortools()
+    if method == "optimaru":
+        return _load_optimaru()
     raise ValueError(
         f"Unknown method '{method}'. Available: {', '.join(AVAILABLE_METHODS)}"
     )
