@@ -575,9 +575,9 @@ Shared CLI options include:
 `job-shop-scheduling`, `hospital-scale`, and `delivery-scale` add
 `--dataset-set` and `--datasets`.
 
-The benchmark budget and watchdog are separate. The requested time limit is
-passed to the solver and measured with wall-clock timing around
-`solver(instance, time_limit)`. If the solver returns after the nominal budget
+The harness passes the requested budget to the solver. The parent measures
+elapsed time from worker launch through completion, including startup.
+If the solver returns after the nominal budget
 but before the watchdog, the framework preserves the solution, validates it,
 records `actual_time_seconds`, and reports overshoot:
 
@@ -586,6 +586,19 @@ overshoot_seconds = max(0, actual_time_seconds - time_limit_seconds)
 overshoot_ratio = overshoot_seconds / time_limit_seconds
 wall_time_over_limit = actual_time_seconds > time_limit_seconds * 1.1
 ```
+
+The [public rankings](https://solverforge.org/benchmarks/) use `wall-110-v1`.
+For every solver and budget, a worker must finish within **110% inclusive**
+of the requested time and must not be killed by the watchdog. The harness
+flag uses the configurable `wall_time_tolerance` (default `1.1`); the site
+checks elapsed time directly. Late attempts stay visible and in the denominator
+but earn no credit. Elapsed time never breaks a tie.
+
+For catalog problems, rank by eligible hard-feasible count at the selected
+budget, then at shorter budgets in ascending order, then by lower mean gap,
+lower mean cost and solver ID. Only qualifying plans enter the quality means.
+The synthetic suites rank eligible scores by fewer hard violations, then
+lower soft cost and solver ID, with missing scores last.
 
 The watchdog exists only for runaway containment. By default it is
 `max(time_limit * 1.25, time_limit + 5)`, configurable with
@@ -908,7 +921,7 @@ different claims, so the kind travels with the value.
 | --- | --- | --- |
 | `cvrp` | `list-variable/cvrp/data/X/references.json` | CVRPLIB Set X table (Uchoa et al. 2017); its `Opt` column gives 61 optima and 39 best known bounds |
 | `job-shop-scheduling` | `scalar-variable/job-shop-scheduling/data/jsplib/references.json` | ScheduleOpt best-known catalogue; 147 closed, 15 open |
-| `employee-scheduling` | `scalar-variable/employee-scheduling/data/inrc2/references.json` | INRC-II official test dataset; the nine tuples the competition published reference solutions for, scored by the official validator |
+| `employee-scheduling` | `scalar-variable/employee-scheduling/data/inrc2/references.json` | 37 INRC-II cases: nine bundled solutions and 28 validated finalist scores |
 
 Regenerate a catalog from its source, and check that a committed catalog still
 matches the source it claims:
@@ -953,10 +966,13 @@ known catalog version, one pinned hash per matrix instance, every recorded
 equal to the pinned instance hash. Runs recorded before pinning existed carry
 `input_pinning_required = false` and are audited as before.
 
-The bundled CVRP `.sol` files hold one feasible tour per instance and are not
-official values, so they are not used as references. Employee scheduling runs
-instances outside the published test set without a reference, and reports that
-absence rather than substituting a bound of its own. Hospital-scale and delivery-scale
+The [CVRPLIB Set X table](https://galgos.inf.puc-rio.br/cvrplib/index.php/en/instances)
+determines the costs and proof status. The bundled `.sol` files are validation
+fixtures only. When reviewing a refresh, compare the Set X archive with the
+bundled `.vrp` inputs, download the solution for each changed cost and check
+its routes and cost with `make validate-cvrp`. The table refresh alone does
+not replace these files. Never pass a fixture to a solver.
+Hospital-scale and delivery-scale
 instances are synthetic and have no catalog: their rows leave `reference_cost` and
 `quality_ratio` empty and compare on validator cost.
 

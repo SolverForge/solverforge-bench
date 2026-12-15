@@ -155,6 +155,11 @@ Every module in `src/solverforge_bench/` and its single ownership:
    and nominal time limit are passed to the solver callable; the nominal time
    limit is not the hard kill deadline. The watchdog only terminates runaway
    processes after `max(time_limit * multiplier, time_limit + grace_seconds)`.
+   Defaults are `1.25` and `5` seconds respectively. The parent measures worker
+   launch through completion. The runner flags wall time above `1.1` times
+   the budget by default. The website independently applies `wall-110-v1`:
+   only workers finishing within 110% inclusive without a watchdog kill earn
+   ranking credit. Exclusions remain in the evidence and coverage denominators.
 6. Each benchmark spec validates and evaluates returned solutions externally,
    then the shared runner writes an incremental CSV row and, when enabled, a
    PostgreSQL row. Reference solutions may be used here for scoring, not as
@@ -247,8 +252,8 @@ Every module in `src/solverforge_bench/` and its single ownership:
   INRC-II scenario, history, week-data, and reference solution TXT files, with
   `manifest.json` as the dataset catalog.
 - `manifest.json` defines dataset groups: `quick` has 1 group and 3 cases,
-  `test_with_solutions` has 3 groups and 9 cases, `canonical` has 14 groups and
-  42 cases, and `late` has 6 groups and 18 cases.
+  `test_with_solutions` has 3 groups and 9 cases, `canonical` has 17 groups and
+  37 cases, and `late` has 6 groups and 8 cases after `selected_tuples` filtering.
 - `loader.py` parses INRC-II TXT files and enumerates concrete cases.
 - `validation.py` is the shared Python referee. It checks hard constraints
   first (single assignment per nurse-day, required skills, minimum coverage,

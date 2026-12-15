@@ -247,6 +247,9 @@ configuration policy, logging policy, solver-output capture policy, or
 PostgreSQL persistence policy. The nominal benchmark budget is not a hard kill
 deadline; preserve late returned solutions and record overshoot. Only the
 separate watchdog may terminate runaway processes.
+Keep public ranking eligibility separate from containment. Under `wall-110-v1`
+the site credits only workers finishing within 110% of the requested budget
+(inclusive) without a watchdog kill. Preserve late evidence and denominators.
 
 Benchmark fairness is part of the architecture, not an optional benchmark knob.
 Solvers must not receive or construct adapter-owned initial feasible schedules,
@@ -282,9 +285,10 @@ case/solver/time-limit matrix before solver execution. PostgreSQL runs must
 persist that expected catalog, reject results outside it, and finish as
 `completed` only when the observed matrix matches it exactly. Solver version
 metadata must hash the actual invoked distribution, executable, native binary,
-or JAR; manifest declarations alone are not runtime provenance. Only rows from
-Every problem's official reference value lives in a versioned `references.json`
-beside its instances and is resolved through `solverforge_bench.references`; a
+or JAR; manifest declarations alone are not runtime provenance.
+
+Each catalog problem's official values live in a versioned `references.json`
+beside its instances and are resolved through `solverforge_bench.references`; a
 committed catalog must regenerate from its published source, which
 `make verify-reference-catalogs` enforces. A reference carries its source and
 revision and whether it is a proven optimum or a best known upper bound --
