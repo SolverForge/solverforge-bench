@@ -525,7 +525,7 @@ Every module in `src/solverforge_bench/` and its single ownership:
   report `<version>+git.<commit>`), Python `solverforge==0.8.2`,
   Timefold `2.9.0` (all five `pom.xml` files), OR-Tools `9.15.6755`
   (`ORTOOLS_VERSION` in the root Makefile),
-  optimaru `0.18.5` built from its open-source PyPI sdist (`OPTIMARU_VERSION`
+  optimaru `0.18.6` built from its open-source PyPI sdist (`OPTIMARU_VERSION`
   and `OPTIMARU_SDIST_SHA256` in the root Makefile), and
   `pyvrp==0.14.1`, `highspy==1.16.1` (`pyproject.toml`).
 - Native and Python SolverForge adapters keep separate configuration files per

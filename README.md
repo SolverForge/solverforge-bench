@@ -55,7 +55,7 @@ See `WIREFRAME.md` for the current as-built repository map.
   SolverForge's routing model on this host: it holds two full stop-to-stop
   matrices, 6.4 GB at 20,000 stops and 40 GB at 50,000.
 
-`optimaru` is optimaru `0.18.5` compiled from its open-source (Apache-2.0)
+`optimaru` is optimaru `0.18.6` compiled from its open-source (Apache-2.0)
 source: the Makefile downloads the PyPI sdist, checks its pinned SHA-256
 (`OPTIMARU_SDIST_SHA256`), and builds one native executable per suite from it
 (`cmake/OptimaruEngine.cmake`). Nothing calls a prebuilt wheel or optimaru's
