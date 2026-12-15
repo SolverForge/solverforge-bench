@@ -58,6 +58,45 @@ def _unknown_solver_factory(*, method: str, time_limit: int):
     return solve
 
 
+class _SlowPayload(_TestSolution):
+    def model_dump(self, *, mode):
+        import time
+
+        time.sleep(1.1)
+        return super().model_dump(mode=mode)
+
+
+def _setup_factory(*, method: str, time_limit: int):
+    import time
+    from solverforge_bench.fair_start import solver_result
+
+    if method == "startup":
+        time.sleep(1.1)
+
+    def solve(instance, limit):
+        started = time.monotonic()
+        witness = make_fair_start_witness(
+            benchmark_name="test",
+            solver=method,
+            planning_state="empty",
+            solver_input=instance,
+        )
+        emit_fair_start_witness(witness)
+        if method == "exit":
+            import atexit
+
+            atexit.register(time.sleep, 1.1)
+        if method == "setup":
+            time.sleep(limit + 0.1)
+            assert time.monotonic() - started > limit
+        if method == "runaway":
+            time.sleep(30)
+        payload = _SlowPayload if method == "transfer" else _TestSolution
+        return solver_result(payload(0), witness)
+
+    return solve
+
+
 def _worker_imports(pipe, adapter):
     import sys
     import subprocess
@@ -335,6 +374,56 @@ source = "git+https://github.com/SolverForge/solverforge?branch=feat%2Fx#{commit
 
 
 class SolverExecutionOutcomeTests(unittest.TestCase):
+    def test_setup_without_polling(self):
+        from types import SimpleNamespace
+        from solverforge_bench.runner import _evaluate, _row
+        from solverforge_bench.budget import exceeded
+
+        self.assertTrue(exceeded(373.9188860459981, 300))
+        case = BenchmarkCase("fixture", "quick", "one", 1, {"instance": "one"})
+        spec = SimpleNamespace(name="test", category="fixture")
+        for method in ("exit", "setup", "startup", "transfer", "runaway"):
+            with self.subTest(method=method):
+                run = run_solver(
+                    benchmark_name="test",
+                    solver_name=method,
+                    solver_factory=_setup_factory,
+                    solution_model=_TestSolution,
+                    instance=case.payload,
+                    time_limit_seconds=1,
+                    watchdog_seconds=2.5 if method == "runaway" else 6.0,
+                    solver_input_hash=stable_input_hash(case.payload),
+                    capture_solver_output=False,
+                    show_solver_output=False,
+                )
+                self.assertTrue(run.fair_start_valid)
+                self.assertEqual(run.watchdog_killed, method == "runaway")
+                if method == "exit":
+                    self.assertEqual(run.solution.value, 0)
+                    self.assertLessEqual(run.actual_time_seconds, 1.05)
+                    continue
+                self.assertIsNone(run.solution)
+                evaluation = _evaluate(
+                    spec, case=case, run=run, artifact_dir=Path.cwd()
+                )
+                row = _row(
+                    spec=spec,
+                    case=case,
+                    run=run,
+                    evaluation=evaluation,
+                    solver_version="test",
+                    wall_time_tolerance=1.1,
+                )
+                self.assertIsNone(row.cost)
+                self.assertIsNone(row.hard_feasible)
+                self.assertNotIn("score", row.native_fields)
+                self.assertEqual(row.as_dict()["budget_cutoff_seconds"], 1.05)
+                if method != "runaway":
+                    self.assertIn("BudgetExceeded", row.run_error)
+                    self.assertEqual(
+                        row.as_dict()["termination_status"], "budget_exceeded"
+                    )
+
     def test_native_failure_fields_survive_process_boundary(self) -> None:
         instance = {"instance": "one"}
         run = run_solver(
