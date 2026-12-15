@@ -1,7 +1,7 @@
 {
   "source": {
     "name": "CVRPLIB (Uchoa et al. 2017 Set X)",
-    "revision": "cvrplib-set-x-live-2026-12-14",
+    "revision": "cvrplib-set-x-live-2026-12-15",
     "url": "https://galgos.inf.puc-rio.br/cvrplib/index.php/en/instances",
     "note": "Values read from the CVRPLIB Set X table; the Opt column decides whether a value is a proven optimum or a best known bound."
   },
@@ -517,16 +517,16 @@
       "upper_bound": 43350.0
     },
     "X-n733-k159": {
-      "reference": 136187.0,
+      "reference": 136186.0,
       "status": "open",
       "lower_bound": null,
-      "upper_bound": 136187.0
+      "upper_bound": 136186.0
     },
     "X-n749-k98": {
-      "reference": 77269.0,
+      "reference": 77237.0,
       "status": "open",
       "lower_bound": null,
-      "upper_bound": 77269.0
+      "upper_bound": 77237.0
     },
     "X-n766-k71": {
       "reference": 114410.0,
