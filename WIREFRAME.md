@@ -151,7 +151,7 @@ Every module in `src/solverforge_bench/` and its single ownership:
    matrix. It resolves content-hashed runtime provenance before opening output,
    then iterates `case -> time_limit -> solver` and refuses completion unless
    every expected key was emitted exactly once.
-5. `execution.py` runs each solver in a child process. Only the instance payload
+5. `execution.py` spawns a fresh interpreter per row, loading the chosen adapter lazily. Only the instance payload
    and nominal time limit are passed to the solver callable; the nominal time
    limit plus 0.05 s is the inclusive parent receipt cutoff (`budget.py`,
    `wall-receipt-v1`). Late plans forfeit before evaluation. The watchdog only terminates runaway

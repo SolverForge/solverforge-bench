@@ -208,9 +208,7 @@ def run_solver(
 
 
 def _process_context() -> mp.context.BaseContext:
-    if "fork" in mp.get_all_start_methods():
-        return mp.get_context("fork")
-    return mp.get_context()
+    return mp.get_context("spawn")
 
 
 def _run_solver_child(
