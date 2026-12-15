@@ -104,10 +104,10 @@ ORTOOLS_ROOT ?= $(CURDIR)/build/ortools/or-tools_x86_64_openSUSE-15.6_cpp_v$(ORT
 # locally into each suite's native adapter. Built from source on purpose: the
 # adapters run the published engine code on this machine, never a prebuilt
 # wheel and never optimaru's hosted API.
-OPTIMARU_VERSION ?= 0.18.5
+OPTIMARU_VERSION ?= 0.18.6
 OPTIMARU_SDIST ?= optimaru-$(OPTIMARU_VERSION).tar.gz
-OPTIMARU_SDIST_URL ?= https://files.pythonhosted.org/packages/b2/0b/f78d8e8a96d560643b6e6d81d7fedbf1770a25c931a86c2ab70a83d6601c/$(OPTIMARU_SDIST)
-OPTIMARU_SDIST_SHA256 ?= 5e5ab99bc5a94ac511b8d336df778d8e08ffe8b3aefdc794de0d77a85653e755
+OPTIMARU_SDIST_URL ?= https://files.pythonhosted.org/packages/d8/6c/df3c247f5c4b9379f89dc931a590977308bf3198b946c98408414e5d9921/$(OPTIMARU_SDIST)
+OPTIMARU_SDIST_SHA256 ?= e123268b0ce1107538bf155919dc8c277c93b10294510dc4a3894ede8ba55d55
 OPTIMARU_ROOT ?= $(CURDIR)/build/optimaru/optimaru-$(OPTIMARU_VERSION)
 OPTIMARU_CMAKE_ARGS = -DCMAKE_BUILD_TYPE=Release -DCMAKE_MODULE_PATH="$(CURDIR)/cmake" -DOPTIMARU_ROOT="$(OPTIMARU_ROOT)"
 JAVA_HOME_FOR_MAVEN ?= $(shell dirname "$$(dirname "$$(readlink -f "$$(command -v java)")")")
