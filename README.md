@@ -578,23 +578,27 @@ Shared CLI options include:
 `job-shop-scheduling`, `hospital-scale`, and `delivery-scale` add
 `--dataset-set` and `--datasets`.
 
-The benchmark budget and watchdog are separate. The requested time limit is
-passed to the solver and measured with wall-clock timing around
-`solver(instance, time_limit)`. If the solver returns after the nominal budget
-but before the watchdog, the framework preserves the solution, validates it,
-records `actual_time_seconds`, and reports overshoot:
+`wall-receipt-v1` measures monotonic wall time from just before launching
+one worker through receipt and decoding of the complete result in the parent.
+Startup, model preparation, solving and output count. Common input loading,
+parent validation and normal teardown after delivery do not. A returned plan
+is eligible through `budget_cutoff_seconds = time_limit_seconds + 0.05` inclusive.
+Later plans forfeit (`budget_exceeded`, run error, no score or artifact).
+The row, elapsed time and fair-start evidence remain. CSV and warehouse JSON
+carry `budget_policy` and `budget_cutoff_seconds`; older rows without these
+fields retained late solutions and are not strict-deadline observations.
 
-```text
-overshoot_seconds = max(0, actual_time_seconds - time_limit_seconds)
-overshoot_ratio = overshoot_seconds / time_limit_seconds
-wall_time_over_limit = actual_time_seconds > time_limit_seconds * 1.1
-```
+The fixed transfer allowance rounds the largest observed one-way pipe cost
+up to the next 10 ms. Reproduce with `taskset -c 10 .venv/bin/python
+scripts/measure_result_transfer.py`: 40 transfers per size, maximum 0.97,
+0.84, 10.31 and 41.51 ms for 1, 1,000, 100,000 and 500,000 integers on the
+benchmark host. This sizes transport only; it is not added to solver limits.
 
-The watchdog exists only for runaway containment. By default it is
-`max(time_limit * 1.25, time_limit + 5)`, configurable with
-`--watchdog-multiplier` and `--watchdog-grace-seconds`. Only watchdog-killed
-invocations lose the returned solution because the child process was forcibly
-terminated.
+Overshoot is positive elapsed time beyond the nominal limit; its ratio divides
+by that limit. `--wall-time-tolerance` (default 1.1) only flags durations over
+that multiple. The separate watchdog terminates runaway processes at
+`max(time_limit * 1.25, time_limit + 5)` by default (`--watchdog-multiplier`,
+`--watchdog-grace-seconds`). A watchdog kill always discards the result.
 
 ## Logging
 
@@ -881,7 +885,7 @@ The normalized rows use these columns:
 ```text
 run_id, benchmark_name, benchmark_category, dataset, dataset_set, instance,
 instance_size, solver, solver_version, time_limit_seconds, actual_time_seconds,
-overshoot_seconds, overshoot_ratio, wall_time_over_limit,
+overshoot_seconds, overshoot_ratio, budget_policy, budget_cutoff_seconds, wall_time_over_limit,
 watchdog_limit_seconds, watchdog_killed, run_error, solver_stdout_path,
 solver_stderr_path, hard_feasible, cost, reported_cost, fresh_cost,
 reference_cost, quality_ratio, validation_error, solution_artifact, nurses,

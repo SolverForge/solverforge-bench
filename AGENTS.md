@@ -245,7 +245,8 @@ validate/evaluate solutions, and expose native fields, but must not own
 orchestration loops, timing policy, watchdog policy, CSV policy, TOML
 configuration policy, logging policy, solver-output capture policy, or
 PostgreSQL persistence policy. The nominal benchmark budget is not a hard kill
-deadline; preserve late returned solutions and record overshoot. Only the
+deadline. Forfeit plans received after the common budget plus 0.05 s
+transfer allowance before evaluation; retain timing and witness evidence. Only the
 separate watchdog may terminate runaway processes.
 
 Benchmark fairness is part of the architecture, not an optional benchmark knob.

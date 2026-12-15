@@ -21,6 +21,8 @@ GLOBAL_COLUMNS = [
     "actual_time_seconds",
     "overshoot_seconds",
     "overshoot_ratio",
+    "budget_policy",
+    "budget_cutoff_seconds",
     "wall_time_over_limit",
     "watchdog_limit_seconds",
     "watchdog_killed",

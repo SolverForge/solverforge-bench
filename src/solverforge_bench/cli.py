@@ -80,7 +80,7 @@ def main(
         "--wall-time-tolerance",
         type=float,
         default=None,
-        help="Flag wall_time_over_limit when actual time exceeds time_limit * tolerance.",
+        help="Diagnostic multiplier only; results after budget + 0.05s forfeit regardless.",
     )
     shared_parent.add_argument(
         "--watchdog-multiplier",

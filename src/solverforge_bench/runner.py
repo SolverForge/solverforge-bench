@@ -9,6 +9,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 
+from solverforge_bench.budget import POLICY, cutoff_seconds
 from solverforge_bench.csv import IncrementalCsvWriter, benchmark_columns
 from solverforge_bench.execution import run_solver, watchdog_limit_seconds
 from solverforge_bench.fair_start import stable_input_hash
@@ -258,6 +259,8 @@ def _row(
     native_fields.update(case.native_fields)
     native_fields.update(run.native_fields)
     native_fields.update(evaluation.native_fields)
+    native_fields["budget_policy"] = POLICY
+    native_fields["budget_cutoff_seconds"] = cutoff_seconds(run.time_limit_seconds)
     return BenchmarkRow(
         benchmark_name=spec.name,
         benchmark_category=spec.category,

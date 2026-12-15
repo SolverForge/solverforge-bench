@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import multiprocessing as mp
 import os
-import queue as queue_module
+import threading
 import signal
 import time
 import traceback
 from pathlib import Path
 from typing import Any, Callable
 
+from solverforge_bench.budget import cutoff_seconds, exceeded
 from solverforge_bench.fair_start import (
     FairStartViolationError,
     fair_start_input_hash,
@@ -57,7 +58,7 @@ def run_solver(
     """Pass the benchmark budget to the solver and wait up to watchdog_seconds."""
 
     ctx = _process_context()
-    output_queue = ctx.Queue()
+    reader, sender = ctx.Pipe(duplex=False)
     process = ctx.Process(
         target=_run_solver_child,
         args=(
@@ -67,7 +68,7 @@ def run_solver(
             instance,
             solver_input_hash,
             time_limit_seconds,
-            output_queue,
+            sender,
             str(stdout_path) if stdout_path else None,
             str(stderr_path) if stderr_path else None,
             capture_solver_output,
@@ -77,26 +78,27 @@ def run_solver(
     started = time.monotonic()
     process.start()
     deadline = started + watchdog_seconds
+    sender.close()
+    received = []
+    receiver = threading.Thread(target=_receive, args=(reader, received), daemon=True)
+    receiver.start()
+    process.join(max(0.0, deadline - time.monotonic()))
+    killed = process.is_alive()
+    if killed:
+        _terminate_process_tree(process)
+    receiver.join(max(0.0, deadline - time.monotonic()) if not killed else 0.2)
     message = None
     fair_start_witness = None
-    while process.is_alive() and time.monotonic() < deadline:
-        message, fair_start_witness = _collect_child_messages(
-            output_queue,
-            result_message=message,
-            fair_start_witness=fair_start_witness,
-            wait_seconds=0.0,
-        )
-        process.join(min(0.05, max(0.0, deadline - time.monotonic())))
     elapsed = time.monotonic() - started
-
-    if process.is_alive():
-        _terminate_process_tree(process)
-        elapsed = time.monotonic() - started
-        message, fair_start_witness = _collect_child_messages(
-            output_queue,
-            result_message=message,
-            fair_start_witness=fair_start_witness,
-        )
+    for payload, arrived in received:
+        witness = witness_from_payload(payload.get("fair_start_witness"))
+        if witness is not None:
+            fair_start_witness = witness
+        if payload.get("event") != "fair_start_witness":
+            message = payload
+            if not killed:
+                elapsed = arrived - started
+    if killed:
         fair_start_error = (
             None
             if fair_start_witness is not None
@@ -122,11 +124,6 @@ def run_solver(
             native_fields={"termination_status": "watchdog_timeout"},
         )
 
-    message, fair_start_witness = _collect_child_messages(
-        output_queue,
-        result_message=message,
-        fair_start_witness=fair_start_witness,
-    )
     if message is None:
         fair_start_error = (
             None
@@ -162,26 +159,29 @@ def run_solver(
     fair_start_error = message.get("fair_start_error")
 
     if message["ok"]:
+        late = exceeded(elapsed, time_limit_seconds)
         return SolverRun(
             solver=solver_name,
             time_limit_seconds=time_limit_seconds,
             actual_time_seconds=elapsed,
             watchdog_limit_seconds=watchdog_seconds,
             watchdog_killed=False,
-            solution=solution_model(**message["solution"]),
+            solution=None if late else solution_model(**message["solution"]),
             fair_start_witness=fair_start_witness,
             fair_start_valid=fair_start_error is None,
             fair_start_error=fair_start_error,
-            run_error=None,
+            run_error=(
+                f"BudgetExceeded: {solver_name} returned at {elapsed:.9f}s; "
+                f"cutoff {cutoff_seconds(time_limit_seconds):.2f}s"
+                if late
+                else None
+            ),
             exit_code=process.exitcode,
             solver_stdout_path=str(stdout_path) if stdout_path else None,
             solver_stderr_path=str(stderr_path) if stderr_path else None,
-            native_fields=dict(
-                message.get(
-                    "native_fields",
-                    {"termination_status": "solution_returned"},
-                )
-            ),
+            native_fields={
+                "termination_status": "budget_exceeded" if late else "solution_returned"
+            },
         )
 
     return SolverRun(
@@ -245,7 +245,7 @@ def _run_solver_child(
                 solver_name=solver_name,
             )
             latest_witness = witness
-            output_queue.put(
+            output_queue.send(
                 {
                     "event": "fair_start_witness",
                     "fair_start_witness": witness_to_payload(witness),
@@ -270,7 +270,7 @@ def _run_solver_child(
             solution = solver_output.solution
             if solution is None:
                 raise NoSolutionFoundError(f"{solver_name} returned no solution")
-            output_queue.put(
+            output_queue.send(
                 {
                     "ok": True,
                     "solution": _solution_payload(solution),
@@ -283,7 +283,7 @@ def _run_solver_child(
             )
         except FairStartViolationError as exc:
             traceback.print_exc()
-            output_queue.put(
+            output_queue.send(
                 {
                     "ok": False,
                     "fatal": True,
@@ -293,7 +293,7 @@ def _run_solver_child(
         except Exception as exc:
             traceback.print_exc()
             if latest_witness is None:
-                output_queue.put(
+                output_queue.send(
                     {
                         "ok": False,
                         "fatal": True,
@@ -310,7 +310,7 @@ def _run_solver_child(
                 "termination_status",
                 getattr(exc, "termination_status", "adapter_error"),
             )
-            output_queue.put(
+            output_queue.send(
                 {
                     "ok": False,
                     "error": f"{exc.__class__.__name__}: {exc}",
@@ -327,33 +327,18 @@ def _solution_payload(solution: Any) -> dict[str, Any]:
     return solution.dict()
 
 
-def _collect_child_messages(
-    output_queue,
-    *,
-    result_message: dict[str, Any] | None = None,
-    fair_start_witness: Any | None = None,
-    wait_seconds: float = 1.0,
-) -> tuple[dict[str, Any] | None, Any | None]:
-    deadline = time.monotonic() + wait_seconds
-    while True:
+def _receive(reader, received: list) -> None:
+    # Keep the watchdog independent of partial writes. Timestamp only after
+    # the complete payload has reached and been decoded by the parent.
+    with reader:
         try:
-            message = (
-                output_queue.get(timeout=0.05)
-                if time.monotonic() < deadline
-                else output_queue.get_nowait()
-            )
-        except queue_module.Empty:
-            if result_message is not None or time.monotonic() >= deadline:
-                break
-            continue
-
-        witness = witness_from_payload(message.get("fair_start_witness"))
-        if witness is not None:
-            fair_start_witness = witness
-        if message.get("event") == "fair_start_witness":
-            continue
-        result_message = message
-    return result_message, fair_start_witness
+            while True:
+                message = reader.recv()
+                received.append((message, time.monotonic()))
+                if message.get("event") != "fair_start_witness":
+                    return
+        except (EOFError, OSError):
+            return
 
 
 def _terminate_process_tree(process) -> None:
