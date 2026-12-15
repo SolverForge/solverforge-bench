@@ -102,6 +102,13 @@ def normalize_global_row(
         "budget_policy": blank_to_none(row.get("budget_policy")),
         "budget_cutoff_seconds": as_float(row.get("budget_cutoff_seconds")),
         "termination_status": blank_to_none(row.get("termination_status")),
+        "native_solver_status": blank_to_none(row.get("native_solver_status")),
+        "mandatory_construction_incomplete": as_bool(
+            row.get("mandatory_construction_incomplete")
+        ),
+        "native_failure_type": blank_to_none(row.get("native_failure_type")),
+        "native_failure_message": blank_to_none(row.get("native_failure_message")),
+        "solver_metadata": as_json_text(row.get("solver_metadata")),
         "wall_time_over_limit": as_bool(row.get("wall_time_over_limit")),
         "watchdog_limit_seconds": as_float(row.get("watchdog_limit_seconds")),
         "watchdog_killed": as_bool(row.get("watchdog_killed")),

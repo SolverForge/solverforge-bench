@@ -374,6 +374,41 @@ source = "git+https://github.com/SolverForge/solverforge?branch=feat%2Fx#{commit
 
 
 class SolverExecutionOutcomeTests(unittest.TestCase):
+    def check_forfeit_exports(self, row):
+        from normalize_results import normalize_global_row
+        from solverforge_bench.csv import IncrementalCsvWriter, NORMALIZED_COLUMNS
+        from solverforge_bench.etl import (
+            benchmark_rows_to_postgres_frame,
+            read_csv_frame,
+        )
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "forfeit.csv"
+            with IncrementalCsvWriter(path) as writer:
+                writer.write_row(row.as_dict())
+            record = normalize_global_row(
+                read_csv_frame(path).row(0, named=True),
+                run_id="fixture",
+                source_file=path,
+            )
+            self.assertEqual(set(record), set(NORMALIZED_COLUMNS))
+        warehouse = benchmark_rows_to_postgres_frame([row], run_id="fixture").row(
+            0, named=True
+        )
+        for payload in (warehouse["native_fields"], warehouse["row_payload"], record):
+            self.assertEqual(payload["termination_status"], "budget_exceeded")
+            self.assertEqual(payload["budget_policy"], "wall-receipt-v1")
+            self.assertEqual(payload["budget_cutoff_seconds"], 1.05)
+            for field in (
+                "score",
+                "hard_feasible",
+                "cost",
+                "quality_ratio",
+                "solution_artifact",
+            ):
+                self.assertIsNone(payload.get(field))
+        self.assertIsNone(warehouse["cost"])
+
     def test_setup_without_polling(self):
         from types import SimpleNamespace
         from solverforge_bench.runner import _evaluate, _row
@@ -419,6 +454,7 @@ class SolverExecutionOutcomeTests(unittest.TestCase):
                 self.assertNotIn("score", row.native_fields)
                 self.assertEqual(row.as_dict()["budget_cutoff_seconds"], 1.05)
                 if method != "runaway":
+                    self.check_forfeit_exports(row)
                     self.assertIn("BudgetExceeded", row.run_error)
                     self.assertEqual(
                         row.as_dict()["termination_status"], "budget_exceeded"
