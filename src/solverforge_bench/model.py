@@ -17,6 +17,7 @@ TERMINATION_STATUSES = frozenset(
         "proved_infeasible",
         "model_invalid",
         "watchdog_timeout",
+        "budget_exceeded",
         "adapter_error",
     }
 )

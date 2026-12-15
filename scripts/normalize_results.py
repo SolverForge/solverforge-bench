@@ -66,7 +66,12 @@ def main() -> None:
 
 
 def validate_global_schema(columns: list[str]) -> None:
-    missing = [column for column in GLOBAL_COLUMNS if column not in columns]
+    missing = [
+        column
+        for column in GLOBAL_COLUMNS
+        if column not in columns
+        and column not in {"budget_policy", "budget_cutoff_seconds"}
+    ]
     if missing:
         raise ValueError(
             "Input is not a SolverForge global benchmark CSV; missing column(s): "
@@ -94,6 +99,9 @@ def normalize_global_row(
         "actual_time_seconds": as_float(row.get("actual_time_seconds")),
         "overshoot_seconds": as_float(row.get("overshoot_seconds")),
         "overshoot_ratio": as_float(row.get("overshoot_ratio")),
+        "budget_policy": blank_to_none(row.get("budget_policy")),
+        "budget_cutoff_seconds": as_float(row.get("budget_cutoff_seconds")),
+        "termination_status": blank_to_none(row.get("termination_status")),
         "wall_time_over_limit": as_bool(row.get("wall_time_over_limit")),
         "watchdog_limit_seconds": as_float(row.get("watchdog_limit_seconds")),
         "watchdog_killed": as_bool(row.get("watchdog_killed")),

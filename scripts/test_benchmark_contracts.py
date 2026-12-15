@@ -58,6 +58,16 @@ def _unknown_solver_factory(*, method: str, time_limit: int):
     return solve
 
 
+class BudgetTests(unittest.TestCase):
+    def test_inclusive_transfer_cutoff(self):
+        from solverforge_bench.budget import exceeded
+
+        for limit in (1, 10, 60, 300):
+            self.assertFalse(exceeded(limit + 0.049999, limit))
+            self.assertFalse(exceeded(limit + 0.05, limit))
+            self.assertTrue(exceeded(limit + 0.050001, limit))
+
+
 class BenchmarkMatrixTests(unittest.TestCase):
     def test_complete_matrix_has_stable_hash(self) -> None:
         matrix = self._matrix()

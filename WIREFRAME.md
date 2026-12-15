@@ -153,7 +153,8 @@ Every module in `src/solverforge_bench/` and its single ownership:
    every expected key was emitted exactly once.
 5. `execution.py` runs each solver in a child process. Only the instance payload
    and nominal time limit are passed to the solver callable; the nominal time
-   limit is not the hard kill deadline. The watchdog only terminates runaway
+   limit plus 0.05 s is the inclusive parent receipt cutoff (`budget.py`,
+   `wall-receipt-v1`). Late plans forfeit before evaluation. The watchdog only terminates runaway
    processes after `max(time_limit * multiplier, time_limit + grace_seconds)`.
 6. Each benchmark spec validates and evaluates returned solutions externally,
    then the shared runner writes an incremental CSV row and, when enabled, a
