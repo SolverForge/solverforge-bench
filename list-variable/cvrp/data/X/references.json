@@ -1,7 +1,7 @@
 {
   "source": {
     "name": "CVRPLIB (Uchoa et al. 2017 Set X)",
-    "revision": "cvrplib-set-x-live-2026-10-01",
+    "revision": "cvrplib-set-x-live-2026-12-14",
     "url": "https://galgos.inf.puc-rio.br/cvrplib/index.php/en/instances",
     "note": "Values read from the CVRPLIB Set X table; the Opt column decides whether a value is a proven optimum or a best known bound."
   },
@@ -433,10 +433,10 @@
       "upper_bound": 154593.0
     },
     "X-n536-k96": {
-      "reference": 94840.0,
+      "reference": 94832.0,
       "status": "open",
       "lower_bound": null,
-      "upper_bound": 94840.0
+      "upper_bound": 94832.0
     },
     "X-n548-k50": {
       "reference": 86700.0,
@@ -505,10 +505,10 @@
       "upper_bound": 68205.0
     },
     "X-n701-k44": {
-      "reference": 81923.0,
+      "reference": 81899.0,
       "status": "open",
       "lower_bound": null,
-      "upper_bound": 81923.0
+      "upper_bound": 81899.0
     },
     "X-n716-k35": {
       "reference": 43350.0,
@@ -529,16 +529,16 @@
       "upper_bound": 77269.0
     },
     "X-n766-k71": {
-      "reference": 114417.0,
+      "reference": 114410.0,
       "status": "open",
       "lower_bound": null,
-      "upper_bound": 114417.0
+      "upper_bound": 114410.0
     },
     "X-n783-k48": {
-      "reference": 72386.0,
+      "reference": 72383.0,
       "status": "open",
       "lower_bound": null,
-      "upper_bound": 72386.0
+      "upper_bound": 72383.0
     },
     "X-n801-k40": {
       "reference": 73305.0,
@@ -547,16 +547,16 @@
       "upper_bound": 73305.0
     },
     "X-n819-k171": {
-      "reference": 158121.0,
+      "reference": 158118.0,
       "status": "open",
       "lower_bound": null,
-      "upper_bound": 158121.0
+      "upper_bound": 158118.0
     },
     "X-n837-k142": {
-      "reference": 193737.0,
+      "reference": 193721.0,
       "status": "open",
       "lower_bound": null,
-      "upper_bound": 193737.0
+      "upper_bound": 193721.0
     },
     "X-n856-k95": {
       "reference": 88965.0,
@@ -571,16 +571,16 @@
       "upper_bound": 99299.0
     },
     "X-n895-k37": {
-      "reference": 53860.0,
+      "reference": 53829.0,
       "status": "open",
       "lower_bound": null,
-      "upper_bound": 53860.0
+      "upper_bound": 53829.0
     },
     "X-n916-k207": {
-      "reference": 329179.0,
+      "reference": 329170.0,
       "status": "open",
       "lower_bound": null,
-      "upper_bound": 329179.0
+      "upper_bound": 329170.0
     },
     "X-n936-k151": {
       "reference": 132715.0,
@@ -589,22 +589,22 @@
       "upper_bound": 132715.0
     },
     "X-n957-k87": {
-      "reference": 85465.0,
+      "reference": 85460.0,
       "status": "open",
       "lower_bound": null,
-      "upper_bound": 85465.0
+      "upper_bound": 85460.0
     },
     "X-n979-k58": {
-      "reference": 118940.0,
+      "reference": 118918.0,
       "status": "open",
       "lower_bound": null,
-      "upper_bound": 118940.0
+      "upper_bound": 118918.0
     },
     "X-n1001-k43": {
-      "reference": 72346.0,
+      "reference": 72332.0,
       "status": "open",
       "lower_bound": null,
-      "upper_bound": 72346.0
+      "upper_bound": 72332.0
     }
   }
 }
