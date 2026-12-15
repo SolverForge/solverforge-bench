@@ -1,6 +1,19 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+## [0.1.9](https://github.com/SolverForge/solverforge-bench/compare/v0.1.8...v0.1.9) (2026-12-15)
+
+
+### Bug Fixes
+
+* **cvrp:** apply two further Set X improvements and refresh 18 solution files ([6394ecf](https://github.com/SolverForge/solverforge-bench/commit/6394ecf0628fb4f152af6d737914a61a9c3f6b49))
+
+
+### Documentation
+
+* explain ranking eligibility, watchdog limits and catalog coverage ([052ba53](https://github.com/SolverForge/solverforge-bench/commit/052ba53c2da844e2c42d1679d7943d44b5cc04ee))
+
+
 ## [0.1.8](https://github.com/SolverForge/solverforge-bench/compare/v0.1.7...v0.1.8) (2026-12-14)
 
 
