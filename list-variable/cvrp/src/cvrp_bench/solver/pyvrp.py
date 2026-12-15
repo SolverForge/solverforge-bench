@@ -1,5 +1,6 @@
 from cvrp_bench.domain.models import Instance, Solution
 import pyvrp
+from solverforge_bench.budget import stop_at_deadline
 from solverforge_bench.fair_start import (
     emit_fair_start_witness,
     make_fair_start_witness,
@@ -39,7 +40,7 @@ def solve_with_pyvrp(instance: Instance, time_limit: int) -> SolverResult:
         solver_input=instance,
     )
     emit_fair_start_witness(witness)
-    res = m.solve(stop=pyvrp.stop.MaxRuntime(time_limit), display=True)  # one second
+    res = m.solve(stop=stop_at_deadline(time_limit), display=True)  # one second
     # 3 transform pyvrp output to solution object. A route iterates Activities
     # (depot start/end plus one per client), while the benchmark's Solution model
     # expects node indices. Filter depots out, then shift pyvrp's 0-based client

@@ -21,6 +21,7 @@ from solverforge import (
 
 from cvrp_bench.domain.models import Instance, Solution
 from cvrp_bench.domain.utils import calculate_cost
+from solverforge_bench.budget import whole_seconds
 from solverforge_bench.fair_start import (
     emit_fair_start_witness,
     make_fair_start_witness,
@@ -158,7 +159,7 @@ def solve_with_solverforge_py(instance: Instance, time_limit: int) -> SolverResu
         solver_input=instance_payload,
     )
     plan = CvrpPythonPlan(instance)
-    config = _solver_config(time_limit)
+    config = _solver_config(whole_seconds(time_limit))
 
     emit_fair_start_witness(witness)
     try:

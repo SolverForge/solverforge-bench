@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from cvrp_bench.domain.models import Instance, Solution
+from solverforge_bench.budget import whole_seconds
 from solverforge_bench.fair_start import (
     emit_fair_start_witness,
     make_fair_start_witness,
@@ -59,7 +60,7 @@ def solve_with_vroom(instance: Instance, time_limit: int) -> SolverResult:
         [
             str(_BINARY_PATH),
             "--limit",
-            str(time_limit),
+            str(whole_seconds(time_limit)),
             "--threads",
             "1",
             "--explore",

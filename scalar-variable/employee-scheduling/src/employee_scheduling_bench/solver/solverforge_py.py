@@ -21,6 +21,7 @@ from solverforge import (
 
 from employee_scheduling_bench.domain.models import Assignment, Instance, Solution
 from employee_scheduling_bench.solver.instance_json import DAYS, serialize_instance
+from solverforge_bench.budget import whole_seconds
 from solverforge_bench.fair_start import (
     emit_fair_start_witness,
     make_fair_start_witness,
@@ -637,7 +638,7 @@ def solve_with_solverforge_py(instance: Instance, time_limit: int) -> SolverResu
     )
     payload = json.loads(instance_json)
     plan = NrpPythonPlan(payload)
-    config = _solver_config(time_limit)
+    config = _solver_config(whole_seconds(time_limit))
 
     emit_fair_start_witness(witness)
     try:

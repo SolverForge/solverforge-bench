@@ -7,6 +7,7 @@ import solverforge_delivery_scale
 from delivery_scale_bench.domain.models import Instance
 from delivery_scale_bench.solver.instance_json import serialize_instance
 from delivery_scale_bench.solver.output import solution_from_native
+from solverforge_bench.budget import whole_seconds
 from solverforge_bench.fair_start import (
     emit_fair_start_witness,
     make_fair_start_witness,
@@ -35,7 +36,7 @@ def solve_with_solverforge(instance: Instance, time_limit: int) -> SolverResult:
         emit_fair_start_witness(witness)
         try:
             result_json = solverforge_delivery_scale.solve_deliveries(
-                instance_json, time_limit
+                instance_json, whole_seconds(time_limit)
             )
         except Exception as exc:
             classified = classify_solverforge_failure(

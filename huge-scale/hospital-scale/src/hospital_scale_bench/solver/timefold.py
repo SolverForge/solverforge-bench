@@ -6,6 +6,7 @@ from pathlib import Path
 from hospital_scale_bench.domain.models import Instance
 from hospital_scale_bench.solver.instance_json import serialize_instance
 from hospital_scale_bench.solver.output import solution_from_native
+from solverforge_bench.budget import whole_seconds
 from solverforge_bench.fair_start import (
     emit_fair_start_witness,
     make_fair_start_witness,
@@ -30,7 +31,7 @@ def solve_with_timefold(instance: Instance, time_limit: int) -> SolverResult:
     )
     emit_fair_start_witness(witness)
     result = subprocess.run(
-        ["java", "-jar", str(_JAR_PATH), str(time_limit)],
+        ["java", "-jar", str(_JAR_PATH), str(whole_seconds(time_limit))],
         input=instance_json.encode(),
         capture_output=True,
     )

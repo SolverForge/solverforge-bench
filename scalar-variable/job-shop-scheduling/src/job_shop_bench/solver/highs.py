@@ -8,6 +8,7 @@ import numpy as np
 
 from job_shop_bench.domain.models import JobShopInstance, ScheduledOperation, Solution
 from job_shop_bench.solver.instance_json import serialize_instance
+from solverforge_bench.budget import remaining_seconds
 from solverforge_bench.fair_start import (
     emit_fair_start_witness,
     make_fair_start_witness,
@@ -68,7 +69,6 @@ def solve_with_highs(instance: JobShopInstance, time_limit: int) -> SolverResult
     h.setOptionValue("log_to_console", False)
     h.setOptionValue("threads", 1)
     h.setOptionValue("random_seed", 1)
-    h.setOptionValue("time_limit", float(max(0.1, time_limit)))
 
     # Columns: one integer start per operation, then one binary per unordered
     # operation pair that shares a machine, then one makespan variable.
@@ -166,6 +166,7 @@ def solve_with_highs(instance: JobShopInstance, time_limit: int) -> SolverResult
         np.array(row_values, dtype=np.float64),
     )
 
+    h.setOptionValue("time_limit", remaining_seconds(time_limit))
     h.run()
     model_status = h.getModelStatus()
     solution = h.getSolution()
