@@ -20,8 +20,7 @@ sys.path[:0] = [
     str(REPO_ROOT / "huge-scale" / "delivery-scale" / "src"),
 ]
 
-from solverforge_bench.cli import main  # noqa: E402
-
-
 if __name__ == "__main__":
+    from solverforge_bench.cli import main
+
     main()

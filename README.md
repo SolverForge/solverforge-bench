@@ -579,7 +579,7 @@ Shared CLI options include:
 `--dataset-set` and `--datasets`.
 
 `wall-receipt-v1` measures monotonic wall time from just before launching
-one worker through receipt and decoding of the complete result in the parent.
+one fresh Python interpreter (spawn, no inherited imports) through receipt and decoding of the complete result in the parent.
 Startup, model preparation, solving and output count. Common input loading,
 parent validation and normal teardown after delivery do not. A returned plan
 is eligible through `budget_cutoff_seconds = time_limit_seconds + 0.05` inclusive.

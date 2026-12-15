@@ -3,8 +3,6 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from employee_scheduling_bench.domain.models import Instance
-from employee_scheduling_bench.solver.highs import solve_with_highs
-from employee_scheduling_bench.solver.ortools import solve_with_ortools
 from solverforge_bench.model import SolverResult, SolverVersion
 from solverforge_bench.solver_versions import (
     cargo_dependency_version,
@@ -116,9 +114,14 @@ def create_solver(method: str, *, time_limit: int = 60) -> SolverFn:
     if method == "optimaru":
         return _load_optimaru()
 
-    solvers: dict[str, SolverFn] = {
-        "ortools": solve_with_ortools,
-        "highs": solve_with_highs,
-    }
+    if method == "highs":
+        from employee_scheduling_bench.solver.highs import solve_with_highs
 
-    return solvers[method]
+        return solve_with_highs
+
+    if method == "ortools":
+        from employee_scheduling_bench.solver.ortools import solve_with_ortools
+
+        return solve_with_ortools
+
+    raise ValueError(f"Missing adapter for {method}")

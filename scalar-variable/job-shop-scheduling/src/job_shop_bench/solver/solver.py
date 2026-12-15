@@ -4,8 +4,6 @@ from pathlib import Path
 from typing import Callable
 
 from job_shop_bench.domain.models import JobShopInstance
-from job_shop_bench.solver.highs import solve_with_highs
-from job_shop_bench.solver.ortools import solve_with_ortools
 from solverforge_bench.model import SolverResult, SolverVersion
 from solverforge_bench.solver_versions import (
     cargo_dependency_version,
@@ -58,14 +56,21 @@ def create_solver(
         return solve_with_timefold
 
     if method == "highs":
+        from job_shop_bench.solver.highs import solve_with_highs
+
         return solve_with_highs
+
+    if method == "ortools":
+        from job_shop_bench.solver.ortools import solve_with_ortools
+
+        return solve_with_ortools
 
     if method == "optimaru":
         from job_shop_bench.solver.optimaru import solve_with_optimaru
 
         return solve_with_optimaru
 
-    return solve_with_ortools
+    raise ValueError(f"Missing adapter for {method}")
 
 
 def solver_versions(solvers: list[str]) -> dict[str, SolverVersion]:

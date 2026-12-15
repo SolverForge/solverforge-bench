@@ -58,6 +58,44 @@ def _unknown_solver_factory(*, method: str, time_limit: int):
     return solve
 
 
+def _worker_imports(pipe, adapter):
+    import sys
+    import subprocess
+    from cvrp_bench.solver.solver import create_solver
+
+    create_solver(method=adapter, time_limit=1)
+    if adapter == "timefold":
+        subprocess.run([sys.executable, "-c", "pass"], check=True)
+    pipe.send(sorted(set(sys.modules) & {"pyvrp", "highspy", "hygese", "parent_only"}))
+    pipe.close()
+
+
+class ColdStartTests(unittest.TestCase):
+    def test_worker_does_not_inherit_or_load_other_adapters(self):
+        import sys
+        from unittest.mock import patch
+        from solverforge_bench.execution import _process_context
+
+        ctx = _process_context()
+        with patch.dict(sys.modules, {"parent_only": object()}):
+            for adapter in ("pyvrp", "timefold", "timefold", "pyvrp"):
+                with self.subTest(adapter=adapter):
+                    reader, writer = ctx.Pipe(False)
+                    worker = ctx.Process(target=_worker_imports, args=(writer, adapter))
+                    worker.start()
+                    writer.close()
+                    worker.join(15)
+                    if worker.is_alive():
+                        worker.kill()
+                        worker.join()
+                    self.assertEqual(worker.exitcode, 0)
+                    with reader:
+                        self.assertEqual(
+                            reader.recv(), ["pyvrp"] if adapter == "pyvrp" else []
+                        )
+                    worker.close()
+
+
 class BudgetTests(unittest.TestCase):
     def test_inclusive_transfer_cutoff(self):
         from solverforge_bench.budget import exceeded

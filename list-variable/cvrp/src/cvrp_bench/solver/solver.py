@@ -3,12 +3,6 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from cvrp_bench.domain.models import Instance
-from cvrp_bench.solver.highs import solve_with_highs
-from cvrp_bench.solver.optimaru import solve_with_optimaru
-from cvrp_bench.solver.ortools import solve_with_ortools
-from cvrp_bench.solver.pyhygese import solve_with_pyhygese
-from cvrp_bench.solver.pyvrp import solve_with_pyvrp
-from cvrp_bench.solver.vroom import solve_with_vroom
 from solverforge_bench.model import SolverResult, SolverVersion
 from solverforge_bench.solver_versions import (
     cargo_dependency_version,
@@ -150,13 +144,34 @@ def create_solver(method: str, *, time_limit: int = 60) -> SolverFn:
     if method == "solverforge-py":
         return _load_solverforge_py()
 
-    solvers: dict[str, SolverFn] = {
-        "pyvrp": solve_with_pyvrp,
-        "ortools": solve_with_ortools,
-        "vroom": solve_with_vroom,
-        "pyhygese": solve_with_pyhygese,
-        "highs": solve_with_highs,
-        "optimaru": solve_with_optimaru,
-    }
+    if method == "highs":
+        from cvrp_bench.solver.highs import solve_with_highs
 
-    return solvers[method]
+        return solve_with_highs
+
+    if method == "optimaru":
+        from cvrp_bench.solver.optimaru import solve_with_optimaru
+
+        return solve_with_optimaru
+
+    if method == "ortools":
+        from cvrp_bench.solver.ortools import solve_with_ortools
+
+        return solve_with_ortools
+
+    if method == "pyhygese":
+        from cvrp_bench.solver.pyhygese import solve_with_pyhygese
+
+        return solve_with_pyhygese
+
+    if method == "pyvrp":
+        from cvrp_bench.solver.pyvrp import solve_with_pyvrp
+
+        return solve_with_pyvrp
+
+    if method == "vroom":
+        from cvrp_bench.solver.vroom import solve_with_vroom
+
+        return solve_with_vroom
+
+    raise ValueError(f"Missing adapter for {method}")
