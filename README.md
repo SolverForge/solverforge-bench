@@ -588,6 +588,11 @@ The row, elapsed time and fair-start evidence remain. CSV and warehouse JSON
 carry `budget_policy` and `budget_cutoff_seconds`; older rows without these
 fields retained late solutions and are not strict-deadline observations.
 
+The parent passes an absolute monotonic deadline to the worker. Adapters
+use the remaining time at handoff; interfaces requiring positive integer
+seconds round up (minimum one). That request does not change eligibility.
+See [solver clocks](CLOCKS.md) for initialization and polling boundaries.
+
 The fixed transfer allowance rounds the largest observed one-way pipe cost
 up to the next 10 ms. Reproduce with `taskset -c 10 .venv/bin/python
 scripts/measure_result_transfer.py`: 40 transfers per size, maximum 0.97,

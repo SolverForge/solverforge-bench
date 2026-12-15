@@ -97,6 +97,28 @@ class ColdStartTests(unittest.TestCase):
 
 
 class BudgetTests(unittest.TestCase):
+    def test_first_poll_does_not_restart_the_budget(self):
+        from unittest.mock import patch
+        from solverforge_bench.budget import (
+            stop_at_deadline,
+            worker_deadline,
+            remaining_seconds,
+        )
+
+        with patch("solverforge_bench.budget.time.monotonic") as clock:
+            clock.return_value = 100.0
+            with worker_deadline(110.0):
+                clock.return_value = 103.0
+                expired = stop_at_deadline(10)
+                partial = stop_at_deadline(10)
+                clock.return_value = 108.0
+                self.assertFalse(partial(0))
+                self.assertEqual(remaining_seconds(10), 2.0)
+                clock.return_value = 111.0
+                self.assertTrue(expired(0))
+                self.assertTrue(partial(0))
+                self.assertEqual(remaining_seconds(10), 0.0)
+
     def test_inclusive_transfer_cutoff(self):
         from solverforge_bench.budget import exceeded
 

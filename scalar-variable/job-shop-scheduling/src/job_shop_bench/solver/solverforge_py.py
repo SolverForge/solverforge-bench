@@ -21,6 +21,7 @@ from job_shop_bench.domain.models import (
     Solution,
 )
 from job_shop_bench.solver.instance_json import serialize_instance
+from solverforge_bench.budget import whole_seconds
 from solverforge_bench.fair_start import (
     emit_fair_start_witness,
     make_fair_start_witness,
@@ -138,7 +139,7 @@ def solve_with_solverforge_py(
         solver_input=instance_json,
     )
     plan = JobShopPythonPlan(instance)
-    config = _solver_config(time_limit)
+    config = _solver_config(whole_seconds(time_limit))
 
     emit_fair_start_witness(witness)
     try:

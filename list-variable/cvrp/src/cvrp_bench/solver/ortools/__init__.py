@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from cvrp_bench.domain.models import Instance, Solution
+from solverforge_bench.budget import whole_seconds
 from solverforge_bench.fair_start import (
     emit_fair_start_witness,
     make_fair_start_witness,
@@ -39,7 +40,7 @@ def solve_with_ortools(instance: Instance, time_limit: int) -> SolverResult:
         )
 
     result = subprocess.run(
-        [str(_BINARY_PATH), str(time_limit)],
+        [str(_BINARY_PATH), str(whole_seconds(time_limit))],
         input=json.dumps(payload).encode(),
         capture_output=True,
     )

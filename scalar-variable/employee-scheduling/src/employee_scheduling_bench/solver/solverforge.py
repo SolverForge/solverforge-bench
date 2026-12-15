@@ -5,6 +5,7 @@ import solverforge_nrp
 
 from employee_scheduling_bench.domain.models import Instance, Solution, Assignment
 from employee_scheduling_bench.solver.instance_json import serialize_instance
+from solverforge_bench.budget import whole_seconds
 from solverforge_bench.fair_start import (
     emit_fair_start_witness,
     make_fair_start_witness,
@@ -40,7 +41,7 @@ def solve_with_solverforge(
         emit_fair_start_witness(witness)
         try:
             result_json = solverforge_nrp.solve_nrp(
-                instance_json, time_limit, move_threads
+                instance_json, whole_seconds(time_limit), move_threads
             )
         except Exception as exc:
             classified = classify_solverforge_failure(

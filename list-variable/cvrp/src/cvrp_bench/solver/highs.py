@@ -2,6 +2,7 @@ import highspy
 import numpy as np
 
 from cvrp_bench.domain.models import Instance, Solution
+from solverforge_bench.budget import remaining_seconds
 from solverforge_bench.fair_start import (
     emit_fair_start_witness,
     make_fair_start_witness,
@@ -194,8 +195,8 @@ def solve_with_highs(instance: Instance, time_limit: int) -> SolverResult:
     h, arc_col, demand = _build_milp(instance)
     h.setOptionValue("threads", 1)
     h.setOptionValue("random_seed", 1)
-    h.setOptionValue("time_limit", float(max(0.1, time_limit)))
 
+    h.setOptionValue("time_limit", remaining_seconds(time_limit))
     h.run()
     model_status = h.getModelStatus()
     solution = h.getSolution()

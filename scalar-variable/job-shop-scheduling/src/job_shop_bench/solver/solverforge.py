@@ -12,6 +12,7 @@ from job_shop_bench.domain.models import (
     Solution,
 )
 from job_shop_bench.solver.instance_json import serialize_instance
+from solverforge_bench.budget import whole_seconds
 from solverforge_bench.fair_start import (
     emit_fair_start_witness,
     make_fair_start_witness,
@@ -38,7 +39,9 @@ def solve_with_solverforge(instance: JobShopInstance, time_limit: int) -> Solver
     try:
         emit_fair_start_witness(witness)
         try:
-            result_json = solverforge_jssp.solve_jssp(instance_json, time_limit)
+            result_json = solverforge_jssp.solve_jssp(
+                instance_json, whole_seconds(time_limit)
+            )
         except Exception as exc:
             classified = classify_solverforge_failure(
                 exc,

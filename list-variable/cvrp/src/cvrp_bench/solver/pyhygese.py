@@ -1,5 +1,6 @@
 from cvrp_bench.domain.models import Instance, Solution
 import hygese as hgs
+from solverforge_bench.budget import remaining_seconds
 from solverforge_bench.fair_start import (
     emit_fair_start_witness,
     make_fair_start_witness,
@@ -20,7 +21,7 @@ def solve_with_pyhygese(instance: Instance, time_limit: int) -> SolverResult:
     data["service_times"] = [0 for _ in instance.demand]
 
     # Solver initialization
-    ap = hgs.AlgorithmParameters(timeLimit=time_limit)  # seconds
+    ap = hgs.AlgorithmParameters(timeLimit=remaining_seconds(time_limit))  # seconds
     hgs_solver = hgs.Solver(parameters=ap, verbose=True)
 
     # Solve

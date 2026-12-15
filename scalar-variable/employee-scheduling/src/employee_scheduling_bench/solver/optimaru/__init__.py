@@ -5,6 +5,7 @@ from pathlib import Path
 
 from employee_scheduling_bench.domain.models import Assignment, Instance, Solution
 from employee_scheduling_bench.solver.instance_json import serialize_instance
+from solverforge_bench.budget import whole_seconds
 from solverforge_bench.fair_start import (
     emit_fair_start_witness,
     make_fair_start_witness,
@@ -34,7 +35,7 @@ def solve_with_optimaru(instance: Instance, time_limit: int) -> SolverResult:
         )
 
     result = subprocess.run(
-        [str(_BINARY_PATH), str(time_limit)],
+        [str(_BINARY_PATH), str(whole_seconds(time_limit))],
         input=instance_json.encode(),
         capture_output=True,
     )

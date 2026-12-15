@@ -4,6 +4,7 @@ import pyvrp
 from delivery_scale_bench.domain.models import SPEED_MPS, Instance
 from delivery_scale_bench.solver.instance_json import serialize_instance
 from delivery_scale_bench.solver.output import solution_from_native
+from solverforge_bench.budget import stop_at_deadline
 from solverforge_bench.fair_start import (
     emit_fair_start_witness,
     make_fair_start_witness,
@@ -62,7 +63,7 @@ def solve_with_pyvrp(instance: Instance, time_limit: int) -> SolverResult:
     del travel
 
     emit_fair_start_witness(witness)
-    result = pyvrp.solve(data, stop=pyvrp.stop.MaxRuntime(time_limit), display=True)
+    result = pyvrp.solve(data, stop=stop_at_deadline(time_limit), display=True)
     best = result.best
     # A route iterates activities (depot start/end plus one per client); the
     # client activity's idx is the 0-based client index, i.e. the delivery index.

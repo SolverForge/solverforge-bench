@@ -11,7 +11,7 @@ import traceback
 from pathlib import Path
 from typing import Any, Callable
 
-from solverforge_bench.budget import cutoff_seconds, exceeded
+from solverforge_bench.budget import cutoff_seconds, exceeded, worker_deadline
 from solverforge_bench.fair_start import (
     FairStartViolationError,
     fair_start_input_hash,
@@ -59,6 +59,7 @@ def run_solver(
 
     ctx = _process_context()
     reader, sender = ctx.Pipe(duplex=False)
+    started = time.monotonic()
     process = ctx.Process(
         target=_run_solver_child,
         args=(
@@ -68,6 +69,7 @@ def run_solver(
             instance,
             solver_input_hash,
             time_limit_seconds,
+            started + time_limit_seconds,
             sender,
             str(stdout_path) if stdout_path else None,
             str(stderr_path) if stderr_path else None,
@@ -75,7 +77,6 @@ def run_solver(
             show_solver_output,
         ),
     )
-    started = time.monotonic()
     process.start()
     deadline = started + watchdog_seconds
     sender.close()
@@ -218,6 +219,7 @@ def _run_solver_child(
     instance: Any,
     solver_input_hash: str | None,
     time_limit_seconds: int,
+    solve_deadline: float,
     output_queue,
     stdout_path: str | None,
     stderr_path: str | None,
@@ -252,6 +254,7 @@ def _run_solver_child(
 
         try:
             with (
+                worker_deadline(solve_deadline),
                 fair_start_input_hash(solver_input_hash),
                 fair_start_recorder(record_witness),
             ):

@@ -3,6 +3,7 @@ import json
 import solverforge_cvrp
 
 from cvrp_bench.domain.models import Instance, Solution
+from solverforge_bench.budget import whole_seconds
 from solverforge_bench.fair_start import (
     emit_fair_start_witness,
     make_fair_start_witness,
@@ -56,7 +57,7 @@ def solve_with_solverforge(
     emit_fair_start_witness(witness)
     try:
         result_json = solverforge_cvrp.solve_cvrp(
-            instance_json, time_limit, move_threads
+            instance_json, whole_seconds(time_limit), move_threads
         )
     except Exception as exc:
         classified = classify_solverforge_failure(
