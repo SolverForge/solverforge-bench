@@ -20,8 +20,7 @@ See `WIREFRAME.md` for the current as-built repository map.
   HiGHS C++ core through the pinned `highspy==1.16.1` wheel on a two-index
   MILP with single-commodity load flows over the rounded edge-weight matrix.
   `optimaru` runs optimaru's own vehicle-routing use case as a native C++
-  executable. `pyhygese` stays registered for ad-hoc `--solver pyhygese` runs
-  but is not in the default set.
+  executable.
 - `scalar-variable/employee-scheduling/` is the nurse rostering benchmark. It
   uses the bundled INRC-II TXT corpus and compares `solverforge`,
   `solverforge-py`, `timefold`, `ortools`, `highs`, and `optimaru` on
@@ -257,7 +256,7 @@ job-shop, hospital-scale, and delivery-scale SolverForge manifests and
 lockfiles target SolverForge `0.32.2`. The jobs set the PyO3 Python
 environment from `actions/setup-python`, then run formatting,
 `cargo clippy --locked --all-targets -- -D warnings`, and `cargo build --locked`
-for the CVRP SolverForge adapter, CVRP rustvrp adapter, employee scheduling
+for the CVRP SolverForge adapter, employee scheduling
 SolverForge adapter, job-shop scheduling SolverForge adapter, and both
 huge-scale SolverForge adapters. GitHub uses
 the hosted setup actions; Forgejo uses the local `python` and `rust` runner
@@ -277,9 +276,7 @@ make bench-cvrp-solverforge-quick-db
 
 `bench-cvrp-quick` uses the default CVRP solver set on three instances at
 `1` and `10` seconds, including both native `solverforge` and
-`solverforge-py`. The optional `vroom` and `rustvrp` adapters stay registered
-but are no longer default rows; pass `--solver vroom --solver rustvrp` to run
-them ad hoc. The `bench-cvrp-solverforge-*` targets keep the
+`solverforge-py`. The `bench-cvrp-solverforge-*` targets keep the
 native-SolverForge-only development smoke path, with the `-db` variant applying
 migrations and persisting the same run to PostgreSQL.
 
@@ -290,7 +287,7 @@ make bench-cvrp
 ```
 
 The full CVRP path installs Python dependencies into the root `.venv`, builds
-the Timefold fat JAR, builds native OR-Tools, VROOM, and rustvrp binaries, and
+the Timefold fat JAR, builds native OR-Tools and optimaru binaries, and
 builds the local `solverforge_cvrp` Python extension into that same environment
 before running the shared benchmark harness. Generated CSV files are benchmark
 evidence artifacts; commit them only when they are intentional result records.

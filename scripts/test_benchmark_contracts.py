@@ -319,7 +319,7 @@ class PackagingDiscoveryTests(unittest.TestCase):
         # being present: a config key nobody honours is not a guard.
         for sample in (
             "cvrp_bench/solver/solverforge/target",
-            "cvrp_bench.solver.rustvrp.target.debug.deps/rmeta8qqu5S",
+            "cvrp_bench.solver.solverforge.target.debug.deps/rmeta8qqu5S",
             "employee_scheduling_bench/solver/solverforge_nrp/target/wheels",
         ):
             self.assertTrue(

@@ -35,7 +35,7 @@ def solve_with_solverforge(
     """
     # 1 transform: build input matching the Rust InstanceInput struct.
     # distance_matrix is pre-rounded to match round(instance.edge_weight[i][j])
-    # as used by every other solver (pyvrp, ortools, vroom, pyhygese, timefold).
+    # as used by every other solver.
     instance_json = json.dumps(
         {
             "dimension": instance.dimension,

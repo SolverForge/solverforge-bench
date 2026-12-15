@@ -4,10 +4,7 @@ module ChartHelper
     "timefold" => "#3662c7",
     "ortools" => "#1b8a75",
     "pyvrp" => "#8b5cf6",
-    "pyhygese" => "#d28b18",
-    "rustvrp" => "#64748b",
     "highs" => "#0f766e",
-    "vroom" => "#c026d3",
     "optimaru" => "#ea580c"
   }.freeze
 

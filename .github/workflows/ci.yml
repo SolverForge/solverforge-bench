@@ -101,7 +101,6 @@ jobs:
       matrix:
         crate:
           - list-variable/cvrp/src/cvrp_bench/solver/solverforge
-          - list-variable/cvrp/src/cvrp_bench/solver/rustvrp
           - scalar-variable/employee-scheduling/src/employee_scheduling_bench/solver/solverforge_nrp
           - scalar-variable/job-shop-scheduling/src/job_shop_bench/solver/solverforge_jssp
           - huge-scale/hospital-scale/src/hospital_scale_bench/solver/solverforge_hospital

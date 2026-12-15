@@ -93,7 +93,7 @@
   suites onto one CPU.
 - `make validate-cvrp` validates all bundled CVRP `.vrp`/`.sol` pairs.
 - `make build-cvrp` builds Python dependencies plus CVRP Timefold, SolverForge,
-  OR-Tools, rustvrp, VROOM, and optimaru integrations.
+  OR-Tools, and optimaru integrations.
 - Every suite's `optimaru` adapter compiles optimaru from its open-source PyPI
   sdist, pinned by `OPTIMARU_VERSION` and checked against
   `OPTIMARU_SDIST_SHA256` in the Makefile, through

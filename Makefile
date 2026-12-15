@@ -73,8 +73,6 @@ CVRP_ROOT := list-variable/cvrp
 CVRP_SOLVERFORGE_DIR := $(CVRP_ROOT)/src/cvrp_bench/solver/solverforge
 CVRP_TIMEFOLD_POM := $(CVRP_ROOT)/src/cvrp_bench/solver/timefold/pom.xml
 CVRP_ORTOOLS_DIR := $(CVRP_ROOT)/src/cvrp_bench/solver/ortools
-CVRP_RUSTVRP_DIR := $(CVRP_ROOT)/src/cvrp_bench/solver/rustvrp
-CVRP_VROOM_DIR := $(CVRP_ROOT)/src/cvrp_bench/solver/vroom
 CVRP_OPTIMARU_DIR := $(CVRP_ROOT)/src/cvrp_bench/solver/optimaru
 
 EMPLOYEE_ROOT := scalar-variable/employee-scheduling
@@ -112,15 +110,11 @@ OPTIMARU_SDIST_URL ?= https://files.pythonhosted.org/packages/b2/0b/f78d8e8a96d5
 OPTIMARU_SDIST_SHA256 ?= 5e5ab99bc5a94ac511b8d336df778d8e08ffe8b3aefdc794de0d77a85653e755
 OPTIMARU_ROOT ?= $(CURDIR)/build/optimaru/optimaru-$(OPTIMARU_VERSION)
 OPTIMARU_CMAKE_ARGS = -DCMAKE_BUILD_TYPE=Release -DCMAKE_MODULE_PATH="$(CURDIR)/cmake" -DOPTIMARU_ROOT="$(OPTIMARU_ROOT)"
-VROOM_VERSION ?= 1.15.0
-VROOM_REPO ?= https://github.com/VROOM-Project/vroom.git
-VROOM_SOURCE_DIR := $(CURDIR)/build/vroom/vroom-$(VROOM_VERSION)
-VROOM_BINARY := $(VROOM_SOURCE_DIR)/bin/vroom
 JAVA_HOME_FOR_MAVEN ?= $(shell dirname "$$(dirname "$$(readlink -f "$$(command -v java)")")")
 MAVEN_ENV := JAVA_HOME="$(JAVA_HOME_FOR_MAVEN)" PATH="$(JAVA_HOME_FOR_MAVEN)/bin:$(PATH)"
 
 .PHONY: \
-	help banner venv install-python-deps build-cvrp build-cvrp-python-deps build-cvrp-solverforge build-cvrp-timefold build-cvrp-ortools build-cvrp-rustvrp build-cvrp-vroom build-cvrp-optimaru \
+	help banner venv install-python-deps build-cvrp build-cvrp-python-deps build-cvrp-solverforge build-cvrp-timefold build-cvrp-ortools build-cvrp-optimaru \
 	build-employee-scheduling build-employee-scheduling-solverforge build-employee-scheduling-timefold build-employee-scheduling-ortools build-employee-scheduling-optimaru \
 	build-job-shop-scheduling build-job-shop-scheduling-solverforge build-job-shop-scheduling-timefold build-job-shop-scheduling-ortools build-job-shop-scheduling-optimaru \
 	bench-cvrp bench-cvrp-db bench-cvrp-quick bench-cvrp-quick-db \
@@ -318,13 +312,6 @@ $(ORTOOLS_ROOT)/lib64/cmake/ortools/ortoolsConfig.cmake:
 	curl -L --fail --retry 3 -o build/ortools/$(ORTOOLS_ARCHIVE) "$(ORTOOLS_URL)"
 	tar -xzf build/ortools/$(ORTOOLS_ARCHIVE) -C build/ortools
 
-$(VROOM_SOURCE_DIR)/src/makefile:
-	mkdir -p build/vroom
-	git clone --depth 1 --branch v$(VROOM_VERSION) --recurse-submodules --shallow-submodules "$(VROOM_REPO)" "$(VROOM_SOURCE_DIR)"
-
-$(VROOM_BINARY): $(VROOM_SOURCE_DIR)/src/makefile
-	$(MAKE) -C "$(VROOM_SOURCE_DIR)/src" USE_ROUTING=false ../bin/vroom
-
 $(OPTIMARU_ROOT)/PKG-INFO:
 	mkdir -p build/optimaru
 	curl -L --fail --retry 3 -o build/optimaru/$(OPTIMARU_SDIST) "$(OPTIMARU_SDIST_URL)"
@@ -332,7 +319,7 @@ $(OPTIMARU_ROOT)/PKG-INFO:
 	tar -xzf build/optimaru/$(OPTIMARU_SDIST) -C build/optimaru
 	test -f "$@"
 
-build-cvrp: banner install-python-deps build-cvrp-timefold build-cvrp-solverforge build-cvrp-ortools build-cvrp-rustvrp build-cvrp-vroom build-cvrp-optimaru
+build-cvrp: banner install-python-deps build-cvrp-timefold build-cvrp-solverforge build-cvrp-ortools build-cvrp-optimaru
 
 build-cvrp-python-deps: install-python-deps
 
@@ -345,19 +332,11 @@ build-cvrp-ortools: banner $(ORTOOLS_ROOT)/lib64/cmake/ortools/ortoolsConfig.cma
 	mkdir -p $(CVRP_ORTOOLS_DIR)/target
 	cp build/cvrp-ortools/cvrp_ortools $(CVRP_ORTOOLS_DIR)/target/
 
-build-cvrp-rustvrp: banner
-	cd $(CVRP_RUSTVRP_DIR) && cargo build --release --locked
-	cp $(CVRP_RUSTVRP_DIR)/target/release/cvrp_rustvrp $(CVRP_RUSTVRP_DIR)/target/
-
 build-cvrp-optimaru: banner $(OPTIMARU_ROOT)/PKG-INFO
 	cmake -S $(CVRP_OPTIMARU_DIR) -B build/cvrp-optimaru $(OPTIMARU_CMAKE_ARGS)
 	cmake --build build/cvrp-optimaru --parallel
 	mkdir -p $(CVRP_OPTIMARU_DIR)/target
 	cp build/cvrp-optimaru/cvrp_optimaru $(CVRP_OPTIMARU_DIR)/target/
-
-build-cvrp-vroom: banner $(VROOM_BINARY)
-	mkdir -p $(CVRP_VROOM_DIR)/target
-	cp $(VROOM_BINARY) $(CVRP_VROOM_DIR)/target/cvrp_vroom
 
 build-cvrp-solverforge: banner install-python-deps verify-solverforge-config-parity
 	cd $(CVRP_SOLVERFORGE_DIR) && PIP_DISABLE_PIP_VERSION_CHECK=1 maturin develop --release --locked --pip-path "$(PIP)"

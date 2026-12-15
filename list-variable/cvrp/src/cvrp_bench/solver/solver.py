@@ -6,9 +6,7 @@ from cvrp_bench.domain.models import Instance
 from cvrp_bench.solver.highs import solve_with_highs
 from cvrp_bench.solver.optimaru import solve_with_optimaru
 from cvrp_bench.solver.ortools import solve_with_ortools
-from cvrp_bench.solver.pyhygese import solve_with_pyhygese
 from cvrp_bench.solver.pyvrp import solve_with_pyvrp
-from cvrp_bench.solver.vroom import solve_with_vroom
 from solverforge_bench.model import SolverResult, SolverVersion
 from solverforge_bench.solver_versions import (
     cargo_dependency_version,
@@ -20,19 +18,6 @@ from solverforge_bench.solver_versions import (
 from solverforge_bench.thread_study import thread_variant_count, thread_variant_methods
 
 
-AVAILABLE_METHODS = [
-    "pyvrp",
-    "ortools",
-    "vroom",
-    "timefold",
-    "rustvrp",
-    "pyhygese",
-    "highs",
-    "solverforge",
-    "solverforge-py",
-    "optimaru",
-    *thread_variant_methods(),
-]
 DEFAULT_METHODS = [
     "pyvrp",
     "ortools",
@@ -42,15 +27,10 @@ DEFAULT_METHODS = [
     "solverforge-py",
     "optimaru",
 ]
+AVAILABLE_METHODS = [*DEFAULT_METHODS, *thread_variant_methods()]
 
 
 _SOLVER_DIR = Path(__file__).resolve().parent
-
-
-def _load_rustvrp():
-    from cvrp_bench.solver.rustvrp.rustvrp import solve_with_rustvrp
-
-    return solve_with_rustvrp
 
 
 def _load_timefold():
@@ -87,18 +67,11 @@ def solver_versions(methods: Iterable[str]) -> dict[str, SolverVersion]:
         "ortools": executable_version(
             _SOLVER_DIR / "ortools" / "target" / "cvrp_ortools"
         ),
-        "vroom": executable_version(_SOLVER_DIR / "vroom" / "target" / "cvrp_vroom"),
         "timefold": maven_property_version(
             _SOLVER_DIR / "timefold" / "pom.xml",
             "timefold.version",
             artifact=_SOLVER_DIR / "timefold" / "target" / "timefold-cvrp.jar",
         ),
-        "rustvrp": cargo_dependency_version(
-            _SOLVER_DIR / "rustvrp" / "Cargo.toml",
-            "vrp-cli",
-            runtime_paths=[_SOLVER_DIR / "rustvrp" / "target" / "cvrp_rustvrp"],
-        ),
-        "pyhygese": python_distribution_version("hygese"),
         "optimaru": executable_version(
             _SOLVER_DIR / "optimaru" / "target" / "cvrp_optimaru"
         ),
@@ -118,8 +91,7 @@ def create_solver(method: str, *, time_limit: int = 60) -> SolverFn:
     Factory function that returns a configured solver function.
 
     Args:
-        method: One of 'pyvrp', 'ortools', 'vroom', 'timefold', 'rustvrp',
-            'pyhygese', 'highs', 'solverforge', 'solverforge-py', 'optimaru'
+        method: A solver name from AVAILABLE_METHODS.
         time_limit: Maximum solve time in seconds
 
 
@@ -131,9 +103,6 @@ def create_solver(method: str, *, time_limit: int = 60) -> SolverFn:
         raise ValueError(
             f"Unknown method '{method}'. Available: {', '.join(AVAILABLE_METHODS)}"
         )
-
-    if method == "rustvrp":
-        return _load_rustvrp()
 
     if method == "timefold":
         return _load_timefold()
@@ -153,8 +122,6 @@ def create_solver(method: str, *, time_limit: int = 60) -> SolverFn:
     solvers: dict[str, SolverFn] = {
         "pyvrp": solve_with_pyvrp,
         "ortools": solve_with_ortools,
-        "vroom": solve_with_vroom,
-        "pyhygese": solve_with_pyhygese,
         "highs": solve_with_highs,
         "optimaru": solve_with_optimaru,
     }

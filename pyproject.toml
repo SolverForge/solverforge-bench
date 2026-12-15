@@ -9,7 +9,6 @@ dependencies = [
     "pydantic>=2.12.5",
     "pyvrp==0.14.1",
     "vrplib>=1.5.1",
-    "hygese==0.1.0",
     "highspy==1.16.1",
     "psycopg[binary]>=3.2.0",
     "solverforge==0.8.2",

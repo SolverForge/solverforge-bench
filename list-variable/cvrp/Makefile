@@ -1,7 +1,7 @@
 ROOT := ../..
 PYTHON ?= $(abspath $(ROOT))/.venv/bin/python3
 
-.PHONY: build build-solverforge build-timefold build-ortools build-rustvrp build-vroom bench bench-quick bench-solverforge bench-solverforge-quick validate full
+.PHONY: build build-solverforge build-timefold build-ortools bench bench-quick bench-solverforge bench-solverforge-quick validate full
 
 build:
 	$(MAKE) -C $(ROOT) build-cvrp
@@ -11,12 +11,6 @@ build-timefold:
 
 build-ortools:
 	$(MAKE) -C $(ROOT) build-cvrp-ortools
-
-build-rustvrp:
-	$(MAKE) -C $(ROOT) build-cvrp-rustvrp
-
-build-vroom:
-	$(MAKE) -C $(ROOT) build-cvrp-vroom
 
 build-solverforge:
 	$(MAKE) -C $(ROOT) build-cvrp-solverforge
