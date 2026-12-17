@@ -16,7 +16,7 @@ from solverforge_bench.solver_versions import (
 
 SolverFn = Callable[[Instance, int], SolverResult]
 AVAILABLE_METHODS = ["solverforge", "timefold", "ortools", "optimaru"]
-DEFAULT_METHODS = ["solverforge", "timefold", "ortools", "optimaru"]
+DEFAULT_METHODS = ["solverforge", "ortools", "optimaru"]
 _SOLVER_DIR = Path(__file__).resolve().parent
 
 
