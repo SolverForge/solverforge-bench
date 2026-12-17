@@ -183,11 +183,14 @@ Every module in `src/solverforge_bench/` and its single ownership:
 
 | Spec | Category | Registered solvers | Default solvers | Default time limits | Native columns |
 | --- | --- | --- | --- | --- | --- |
-| `cvrp` | `list_variable` | `pyvrp`, `ortools`, `timefold`, `highs`, `solverforge`, `solverforge-py`, `optimaru` | `pyvrp`, `ortools`, `timefold`, `highs`, `solverforge`, `solverforge-py`, `optimaru` | `1`, `10`, `60` | none |
-| `employee-scheduling` | `scalar_variable` | `solverforge`, `solverforge-py`, `timefold`, `ortools`, `highs`, `optimaru` | same as registered | `1`, `10`, `60` | `nurses`, `weeks`, `validator_model_delta`, `score_drift` |
-| `job-shop-scheduling` | `scalar_variable` | `solverforge`, `solverforge-py`, `timefold`, `ortools`, `highs`, `optimaru` | same as registered | `1`, `10`, `60` | `num_jobs`, `num_machines`, `num_operations`, `source_family`, `known_best_makespan`, `lower_bound_makespan`, `upper_bound_makespan`, `makespan_gap_to_best`, `makespan_gap_to_reference` |
-| `hospital-scale` | `huge_scale` | `solverforge`, `timefold`, `ortools`, `optimaru` | same as registered | `300` | `employees`, `shifts`, `generator_version`, `validator_model_delta`, `score_drift`, `unassigned_shifts`, `solver_metadata` |
-| `delivery-scale` | `huge_scale` | `solverforge`, `timefold`, `ortools`, `pyvrp`, `optimaru` | same as registered | `300` | `deliveries`, `vehicles`, `generator_version`, `validator_model_delta`, `score_drift`, `unassigned_deliveries`, `solver_metadata` |
+| `cvrp` | `list_variable` | `pyvrp`, `ortools`, `timefold`, `highs`, `solverforge`, `solverforge-py`, `optimaru` | `pyvrp`, `ortools`, `highs`, `solverforge`, `solverforge-py`, `optimaru` | `1`, `10`, `60` | none |
+| `employee-scheduling` | `scalar_variable` | `solverforge`, `solverforge-py`, `timefold`, `ortools`, `highs`, `optimaru` | `solverforge`, `solverforge-py`, `ortools`, `highs`, `optimaru` | `1`, `10`, `60` | `nurses`, `weeks`, `validator_model_delta`, `score_drift` |
+| `job-shop-scheduling` | `scalar_variable` | `solverforge`, `solverforge-py`, `timefold`, `ortools`, `highs`, `optimaru` | `solverforge`, `solverforge-py`, `ortools`, `highs`, `optimaru` | `1`, `10`, `60` | `num_jobs`, `num_machines`, `num_operations`, `source_family`, `known_best_makespan`, `lower_bound_makespan`, `upper_bound_makespan`, `makespan_gap_to_best`, `makespan_gap_to_reference` |
+| `hospital-scale` | `huge_scale` | `solverforge`, `timefold`, `ortools`, `optimaru` | `solverforge`, `ortools`, `optimaru` | `300` | `employees`, `shifts`, `generator_version`, `validator_model_delta`, `score_drift`, `unassigned_shifts`, `solver_metadata` |
+| `delivery-scale` | `huge_scale` | `solverforge`, `timefold`, `ortools`, `pyvrp`, `optimaru` | `solverforge`, `ortools`, `pyvrp`, `optimaru` | `300` | `deliveries`, `vehicles`, `generator_version`, `validator_model_delta`, `score_drift`, `unassigned_deliveries`, `solver_metadata` |
+
+Timefold is registered in every suite for explicit `--solver timefold` runs but
+excluded from every default cohort.
 
 ## CVRP Adapter Shape
 
@@ -525,7 +528,7 @@ Every module in `src/solverforge_bench/` and its single ownership:
   report `<version>+git.<commit>`), Python `solverforge==0.8.2`,
   Timefold `2.9.0` (all five `pom.xml` files), OR-Tools `9.15.6755`
   (`ORTOOLS_VERSION` in the root Makefile),
-  optimaru `0.18.6` built from its open-source PyPI sdist (`OPTIMARU_VERSION`
+  optimaru `0.19.1` built from its open-source PyPI sdist (`OPTIMARU_VERSION`
   and `OPTIMARU_SDIST_SHA256` in the root Makefile), and
   `pyvrp==0.14.1`, `highspy==1.16.1` (`pyproject.toml`).
 - Native and Python SolverForge adapters keep separate configuration files per
@@ -708,10 +711,10 @@ Contract gates:
 Benchmark runs:
 
 - Quick slices: `make bench-cvrp-quick` (three CVRP instances at 1s and 10s,
-  all registered CVRP solvers), `make bench-employee-scheduling-quick`
-  (`n005w4` at 1s and 10s, all four solvers), `make
-  bench-job-shop-scheduling-quick` (`ft06` and `la01` at 1s and 10s, all four
-  solvers); the `-db` variants apply migrations and persist to PostgreSQL; the
+  the default solver set), `make bench-employee-scheduling-quick`
+  (`n005w4` at 1s and 10s, the default solver set), `make
+  bench-job-shop-scheduling-quick` (`ft06` and `la01` at 1s and 10s, the
+  default solver set); the `-db` variants apply migrations and persist to PostgreSQL; the
   `-solverforge-quick` and `-solverforge-quick-db` variants restrict to
   SolverForge.
 - Canonical paths: `make bench-cvrp`, `make bench-employee-scheduling`, and
