@@ -1,6 +1,19 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+## [0.1.11](https://github.com/SolverForge/solverforge-bench/compare/v0.1.10...v0.1.11) (2026-12-17)
+
+
+### Features
+
+* **bench:** exclude timefold from every default cohort ([6e2d483](https://github.com/SolverForge/solverforge-bench/commit/6e2d483f0e2c82082a24dc65765ab44f7da33bf1))
+
+
+### Documentation
+
+* record the default-cohort exclusion and the optimaru 0.19.1 pin ([9b8f9da](https://github.com/SolverForge/solverforge-bench/commit/9b8f9da9707558e95631e5da139b97c0bef2ccdc))
+
+
 ## [0.1.10](https://github.com/SolverForge/solverforge-bench/compare/v0.1.9...v0.1.10) (2026-12-15)
 
 
