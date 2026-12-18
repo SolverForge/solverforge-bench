@@ -18,7 +18,7 @@ from solverforge_bench.solver_versions import (
 from solverforge_bench.thread_study import thread_variant_count, thread_variant_methods
 
 
-AVAILABLE_METHODS = [
+DEFAULT_METHODS = [
     "pyvrp",
     "ortools",
     "timefold",
@@ -26,16 +26,8 @@ AVAILABLE_METHODS = [
     "solverforge",
     "solverforge-py",
     "optimaru",
-    *thread_variant_methods(),
 ]
-DEFAULT_METHODS = [
-    "pyvrp",
-    "ortools",
-    "highs",
-    "solverforge",
-    "solverforge-py",
-    "optimaru",
-]
+AVAILABLE_METHODS = [*DEFAULT_METHODS, *thread_variant_methods()]
 
 
 _SOLVER_DIR = Path(__file__).resolve().parent

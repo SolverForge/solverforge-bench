@@ -28,6 +28,7 @@ AVAILABLE_METHODS = [
 DEFAULT_METHODS = [
     "solverforge",
     "solverforge-py",
+    "timefold",
     "ortools",
     "highs",
     "optimaru",
