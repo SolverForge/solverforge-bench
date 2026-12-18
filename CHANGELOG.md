@@ -1,6 +1,19 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+## [0.1.12](https://github.com/SolverForge/solverforge-bench/compare/v0.1.11...v0.1.12) (2026-12-18)
+
+
+### Features
+
+* **bench:** reactivate timefold in every default cohort ([3d6e40c](https://github.com/SolverForge/solverforge-bench/commit/3d6e40c2602748985a909d1d9becd30c2cb95449))
+
+
+### Documentation
+
+* restore timefold in the default-cohort enumerations ([0ecd52a](https://github.com/SolverForge/solverforge-bench/commit/0ecd52a35284667847fe46adf114c36c42bd56f3))
+
+
 ## [0.1.11](https://github.com/SolverForge/solverforge-bench/compare/v0.1.10...v0.1.11) (2026-12-17)
 
 
