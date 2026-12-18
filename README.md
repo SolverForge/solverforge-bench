@@ -23,7 +23,7 @@ See `WIREFRAME.md` for the current as-built repository map.
   executable.
 - `scalar-variable/employee-scheduling/` is the nurse rostering benchmark. It
   uses the bundled INRC-II TXT corpus and compares `solverforge`,
-  `solverforge-py`, `ortools`, `highs`, and `optimaru` on
+  `solverforge-py`, `timefold`, `ortools`, `highs`, and `optimaru` on
   nurse-to-shift assignments. The Python-binding path is a first-class default row for public
   scalar assignment-group coverage. `highs` mirrors the OR-Tools CP-SAT model
   (coverage, run-length bounds, weekends, requests) as a MILP with identical
@@ -31,7 +31,7 @@ See `WIREFRAME.md` for the current as-built repository map.
 - `scalar-variable/job-shop-scheduling/` is the job-shop scheduling benchmark. It
   uses the bundled classic JSPLIB corpus for machine scheduling with job
   precedence and disjunctive machine capacity constraints. It compares
-  `solverforge`, `solverforge-py`, `ortools`, `highs`, and
+  `solverforge`, `solverforge-py`, `timefold`, `ortools`, `highs`, and
   `optimaru` on fixed-machine operation start times. The Python-binding path exercises list
   variables, owner hooks, precedence hooks, and the public first-class list
   precedence/makespan constraint as a default comparison row.
@@ -44,20 +44,16 @@ See `WIREFRAME.md` for the current as-built repository map.
 - `huge-scale/hospital-scale/` is the huge-scale category (`huge_scale`): a
   synthetic hospital rostering problem with the solverforge-hospital ruleset at
   up to 100,000 shifts and 10,000 employees. It compares native `solverforge`,
-  `ortools` (CP-SAT), and `optimaru`. Instances are generated, not
+  `timefold`, `ortools` (CP-SAT), and `optimaru`. Instances are generated, not
   official, so
   rows carry no reference value and compare on validator cost.
 - `huge-scale/delivery-scale/` is the second huge-scale benchmark: synthetic
   delivery routing with time windows under the solverforge-deliveries ruleset,
   at 10,000 stops on a fixed fleet. It compares native `solverforge` (the stock
-  SolverForge routing model), `ortools` (the routing library),
+  SolverForge routing model), `timefold`, `ortools` (the routing library),
   `pyvrp`, and `optimaru`. 20,000 stops is the ceiling for
   SolverForge's routing model on this host: it holds two full stop-to-stop
   matrices, 6.4 GB at 20,000 stops and 40 GB at 50,000.
-
-Timefold stays registered in every suite and remains runnable with an explicit
-`--solver timefold` selection, but it is excluded from every default benchmark
-cohort.
 
 `optimaru` is optimaru `0.19.1` compiled from its open-source (Apache-2.0)
 source: the Makefile downloads the PyPI sdist, checks its pinned SHA-256
@@ -335,8 +331,8 @@ make bench-employee-scheduling-solverforge-quick-db
 make bench-employee-scheduling
 ```
 
-The quick target runs `n005w4` for `solverforge`, `solverforge-py`, `ortools`,
-`highs`, and `optimaru` at `1` and `10` seconds. The SolverForge-only quick target runs
+The quick target runs `n005w4` for `solverforge`, `solverforge-py`, `timefold`,
+`ortools`, `highs`, and `optimaru` at `1` and `10` seconds. The SolverForge-only quick target runs
 the same slice with only native `solverforge`, and the `-db` variant applies
 migrations and persists the run.
 The canonical target uses the `canonical` group in
@@ -364,7 +360,8 @@ make bench-job-shop-scheduling
 ```
 
 The quick target runs the JSPLIB `quick` group for `solverforge`,
-`solverforge-py`, `ortools`, `highs`, and `optimaru` at `1` and `10` seconds. The
+`solverforge-py`, `timefold`, `ortools`, `highs`, and `optimaru` at `1` and `10`
+seconds. The
 canonical target uses the `canonical` group in
 `scalar-variable/job-shop-scheduling/data/jsplib/manifest.json`.
 In the current bundled manifest, `quick` contains `ft06` and `la01`, while

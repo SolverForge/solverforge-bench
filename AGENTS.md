@@ -41,7 +41,7 @@
   a SolverForge Rust/PyO3 adapter under `solver/solverforge_hospital/`, a
   Timefold Java adapter under `solver/timefold/`, and an OR-Tools C++ CP-SAT
   adapter under `solver/ortools/`, and an optimaru C++ adapter under
-  `solver/optimaru/`. It compares native `solverforge`, `ortools`,
+  `solver/optimaru/`. It compares native `solverforge`, `timefold`, `ortools`,
   and `optimaru`.
 - `huge-scale/delivery-scale/` is the second huge-scale benchmark: synthetic
   delivery routing with time windows under the solverforge-deliveries ruleset
@@ -51,7 +51,7 @@
   Timefold Java adapter under `solver/timefold/`, an OR-Tools C++ routing
   adapter under `solver/ortools/`, a PyVRP adapter in `solver/pyvrp.py`, and
   an optimaru C++ adapter under `solver/optimaru/`. It compares native
-  `solverforge`, `ortools`, `pyvrp`, and `optimaru`.
+  `solverforge`, `timefold`, `ortools`, `pyvrp`, and `optimaru`.
   20,000 stops is the ceiling
   of SolverForge's dense routing matrices on this host; do not raise it.
   Corpus hashing and gzip JSON encoding for both huge-scale suites live in
@@ -124,7 +124,7 @@
   the Timefold JSSP fat JAR, and the native OR-Tools and optimaru JSSP
   executables.
 - `make bench-job-shop-scheduling-quick` runs the JSPLIB quick group for
-  `solverforge`, `solverforge-py`, `ortools`, `highs`, and
+  `solverforge`, `solverforge-py`, `timefold`, `ortools`, `highs`, and
   `optimaru` at 1s and 10s limits.
 - `make bench-job-shop-scheduling-quick-db` does the same quick
   job-shop-scheduling run, applies database migrations first, and persists the

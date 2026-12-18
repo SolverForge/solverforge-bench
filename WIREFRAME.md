@@ -183,14 +183,11 @@ Every module in `src/solverforge_bench/` and its single ownership:
 
 | Spec | Category | Registered solvers | Default solvers | Default time limits | Native columns |
 | --- | --- | --- | --- | --- | --- |
-| `cvrp` | `list_variable` | `pyvrp`, `ortools`, `timefold`, `highs`, `solverforge`, `solverforge-py`, `optimaru` | `pyvrp`, `ortools`, `highs`, `solverforge`, `solverforge-py`, `optimaru` | `1`, `10`, `60` | none |
-| `employee-scheduling` | `scalar_variable` | `solverforge`, `solverforge-py`, `timefold`, `ortools`, `highs`, `optimaru` | `solverforge`, `solverforge-py`, `ortools`, `highs`, `optimaru` | `1`, `10`, `60` | `nurses`, `weeks`, `validator_model_delta`, `score_drift` |
-| `job-shop-scheduling` | `scalar_variable` | `solverforge`, `solverforge-py`, `timefold`, `ortools`, `highs`, `optimaru` | `solverforge`, `solverforge-py`, `ortools`, `highs`, `optimaru` | `1`, `10`, `60` | `num_jobs`, `num_machines`, `num_operations`, `source_family`, `known_best_makespan`, `lower_bound_makespan`, `upper_bound_makespan`, `makespan_gap_to_best`, `makespan_gap_to_reference` |
-| `hospital-scale` | `huge_scale` | `solverforge`, `timefold`, `ortools`, `optimaru` | `solverforge`, `ortools`, `optimaru` | `300` | `employees`, `shifts`, `generator_version`, `validator_model_delta`, `score_drift`, `unassigned_shifts`, `solver_metadata` |
-| `delivery-scale` | `huge_scale` | `solverforge`, `timefold`, `ortools`, `pyvrp`, `optimaru` | `solverforge`, `ortools`, `pyvrp`, `optimaru` | `300` | `deliveries`, `vehicles`, `generator_version`, `validator_model_delta`, `score_drift`, `unassigned_deliveries`, `solver_metadata` |
-
-Timefold is registered in every suite for explicit `--solver timefold` runs but
-excluded from every default cohort.
+| `cvrp` | `list_variable` | `pyvrp`, `ortools`, `timefold`, `highs`, `solverforge`, `solverforge-py`, `optimaru` | same as registered | `1`, `10`, `60` | none |
+| `employee-scheduling` | `scalar_variable` | `solverforge`, `solverforge-py`, `timefold`, `ortools`, `highs`, `optimaru` | same as registered | `1`, `10`, `60` | `nurses`, `weeks`, `validator_model_delta`, `score_drift` |
+| `job-shop-scheduling` | `scalar_variable` | `solverforge`, `solverforge-py`, `timefold`, `ortools`, `highs`, `optimaru` | same as registered | `1`, `10`, `60` | `num_jobs`, `num_machines`, `num_operations`, `source_family`, `known_best_makespan`, `lower_bound_makespan`, `upper_bound_makespan`, `makespan_gap_to_best`, `makespan_gap_to_reference` |
+| `hospital-scale` | `huge_scale` | `solverforge`, `timefold`, `ortools`, `optimaru` | same as registered | `300` | `employees`, `shifts`, `generator_version`, `validator_model_delta`, `score_drift`, `unassigned_shifts`, `solver_metadata` |
+| `delivery-scale` | `huge_scale` | `solverforge`, `timefold`, `ortools`, `pyvrp`, `optimaru` | same as registered | `300` | `deliveries`, `vehicles`, `generator_version`, `validator_model_delta`, `score_drift`, `unassigned_deliveries`, `solver_metadata` |
 
 ## CVRP Adapter Shape
 
