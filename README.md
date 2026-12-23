@@ -816,7 +816,9 @@ first, then, once both have finished, CVRP, employee scheduling and job-shop
 scheduling. A failed wave does not stop the next one; the target exits with the
 first non-zero status. The two huge-scale
 suites run their single 300-second budget from their own `[benchmarks.*]`
-tables; hospital-scale runs three solvers and delivery-scale four, at about 5
+tables. The adapters default to four solvers for hospital-scale and five for
+delivery-scale. Check the selected methods in the run record before comparing
+with a historical cohort. Each method takes about 5
 minutes per solver. By default it uses `benchmark.nightly.example.toml`;
 set `BENCH_CONFIG` for a different nightly config, or append explicit child
 harness overrides with `NIGHTLY_ARGS`. It does not pass `--solver`, so each
