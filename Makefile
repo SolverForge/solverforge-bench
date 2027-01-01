@@ -30,6 +30,16 @@ DB_RESET_FLAGS ?= -y -f
 BENCH_ARGS ?=
 BENCH_CONFIG ?=
 NIGHTLY_ARGS ?=
+# Terminal presentation: auto (default) = live dashboard on a terminal,
+# machine output when redirected. Override with plain|verbose|quiet|live.
+BENCH_DISPLAY ?= auto
+DISPLAY_CTL := "$(PYTHON)" scripts/run_benchmark_display.py
+BENCH_DISPLAY_FLAG := $(if $(filter-out auto,$(BENCH_DISPLAY)),--display $(BENCH_DISPLAY),)
+DISPLAY_LAUNCHER := $(DISPLAY_CTL) $(BENCH_DISPLAY_FLAG)
+# Build-step output: V=1 streams raw tool output; the default logs to
+# $(BUILD_LOG_DIR) and prints one ok/fail line per step.
+V ?= 0
+BUILD_LOG_DIR ?= logs/build
 GUARDRAIL_ARGS ?=
 SOLVERFORGE_PY_GUARDRAIL_ARGS ?=
 SOLVERFORGE_PY_GUARDRAIL_OUTPUT_DIR ?= build/solverforge-py-guardrails
@@ -55,7 +65,7 @@ EMPLOYEE_BENCH_LOCK ?= $(BENCH_LOCK_DIR)/solverforge-bench-cpu-$(EMPLOYEE_BENCH_
 JOBSHOP_BENCH_LOCK ?= $(BENCH_LOCK_DIR)/solverforge-bench-cpu-$(JOBSHOP_BENCH_CPU).lock
 HOSPITAL_SCALE_BENCH_LOCK ?= $(BENCH_LOCK_DIR)/solverforge-bench-cpu-$(HOSPITAL_SCALE_BENCH_CPU).lock
 DELIVERY_SCALE_BENCH_LOCK ?= $(BENCH_LOCK_DIR)/solverforge-bench-cpu-$(DELIVERY_SCALE_BENCH_CPU).lock
-BENCH_ENV_COMMON := OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=$(BENCH_PYTHONPATH)
+BENCH_ENV_COMMON := OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=$(BENCH_PYTHONPATH) BENCH_DISPLAY=$(BENCH_DISPLAY)
 PINNED_CVRP_BENCH = taskset -c $(CVRP_BENCH_CPU) env $(BENCH_ENV_COMMON) BENCH_CPU=$(CVRP_BENCH_CPU) BENCH_LOCK=$(CVRP_BENCH_LOCK)
 PINNED_EMPLOYEE_BENCH = taskset -c $(EMPLOYEE_BENCH_CPU) env $(BENCH_ENV_COMMON) BENCH_CPU=$(EMPLOYEE_BENCH_CPU) BENCH_LOCK=$(EMPLOYEE_BENCH_LOCK)
 PINNED_JOBSHOP_BENCH = taskset -c $(JOBSHOP_BENCH_CPU) env $(BENCH_ENV_COMMON) BENCH_CPU=$(JOBSHOP_BENCH_CPU) BENCH_LOCK=$(JOBSHOP_BENCH_LOCK)
@@ -149,6 +159,27 @@ MAVEN_ENV := JAVA_HOME="$(JAVA_HOME_FOR_MAVEN)" PATH="$(JAVA_HOME_FOR_MAVEN)/bin
 # $(call status,message) prints a progress line.
 status = @printf -- "$(CYAN)$(ARROW)$(RESET) %s\n" "$(1)"
 
+# $(call step,name,command) runs one build step quietly: a cyan header, an
+# ok/fail line, and the tool output captured to $(BUILD_LOG_DIR) (last 25
+# lines shown on failure). V=1 streams the raw output instead. The comma-free
+# commands below are a hard constraint of $(call).
+define step
+@mkdir -p "$(BUILD_LOG_DIR)"; \
+step_log="$(BUILD_LOG_DIR)/$(strip $(1)).log"; \
+if [ "$(V)" = "1" ]; then \
+	printf -- "$(CYAN)$(ARROW)$(RESET) %s\n" "$(strip $(1))"; \
+	$(2); \
+elif $(2) >"$$step_log" 2>&1; then \
+	printf -- "  $(GREEN)ok$(RESET)    %s\n" "$(strip $(1))"; \
+else \
+	step_rc=$$?; \
+	printf -- "  $(RED)fail$(RESET)  %s — last output:\n" "$(strip $(1))"; \
+	tail -n 25 "$$step_log" || true; \
+	printf -- "  $(GRAY)full log: $$step_log$(RESET)\n"; \
+	exit $$step_rc; \
+fi
+endef
+
 # $(call help_item,target,description) prints one help row.
 help_item = printf -- "  $(GREEN)%-48s$(RESET) %s\n" "$(1)" "$(2)"
 help_section = printf -- "\n$(CYAN)$(BOLD)%s$(RESET)\n" "$(1)"
@@ -208,7 +239,10 @@ help: banner
 	@$(call help_section,Dashboard)
 	@$(call help_item,dash-setup / dash-server,Set up / serve the Rails dashboard)
 	@$(call help_item,dash-warehouse-check / dash-smoke / dash-test,Dashboard checks)
-	@printf -- "\n$(GRAY)Variables: BENCH_ARGS  BENCH_CONFIG  NIGHTLY_ARGS  BENCH_CPU  DATABASE_URL$(RESET)\n\n"
+	@$(call help_section,Terminal presentation)
+	@$(call help_item,BENCH_DISPLAY=auto|live|plain|verbose|quiet,Choose the terminal presentation)
+	@$(call help_item,V=1,Stream raw build output instead of ok/fail steps)
+	@printf -- "\n$(GRAY)Variables: BENCH_ARGS  BENCH_CONFIG  NIGHTLY_ARGS  BENCH_CPU  BENCH_DISPLAY  V  DATABASE_URL$(RESET)\n\n"
 
 # ============== Banner ==============
 banner:
@@ -292,86 +326,87 @@ venv:
 	fi
 
 install-python-deps: banner venv
-	PIP_DISABLE_PIP_VERSION_CHECK=1 "$(PIP)" install --force-reinstall --no-deps --only-binary=:all: "$(SOLVERFORGE_PY_REQUIREMENT)"
-	PIP_DISABLE_PIP_VERSION_CHECK=1 "$(PIP)" install -e .
+	$(call step,install-solverforge-py,PIP_DISABLE_PIP_VERSION_CHECK=1 "$(PIP)" install --force-reinstall --no-deps --only-binary=:all: "$(SOLVERFORGE_PY_REQUIREMENT)")
+	$(call step,install-bench-editable,PIP_DISABLE_PIP_VERSION_CHECK=1 "$(PIP)" install -e .)
 
 db-check: banner
+	@printf -- "$(CYAN)$(ARROW)$(RESET) checking warehouse connection\n"
 	psql "$(DATABASE_URL)" -c "select current_user, current_database(), version();"
 
 db-create: banner
-	$(SQLX) database create --database-url "$(DATABASE_URL)"
+	$(call step,db-create,$(SQLX) database create --database-url "$(DATABASE_URL)")
 
 db-migrate: db-create
-	$(SQLX) migrate run --source migrations --database-url "$(DATABASE_URL)"
+	$(call step,db-migrate,$(SQLX) migrate run --source migrations --database-url "$(DATABASE_URL)")
 
 db-reset: banner
-	$(SQLX) database reset --source migrations --database-url "$(DATABASE_URL)" $(DB_RESET_FLAGS)
+	$(call step,db-reset,$(SQLX) database reset --source migrations --database-url "$(DATABASE_URL)" $(DB_RESET_FLAGS))
 
 $(ORTOOLS_ROOT)/lib64/cmake/ortools/ortoolsConfig.cmake:
-	mkdir -p build/ortools
-	curl -L --fail --retry 3 -o build/ortools/$(ORTOOLS_ARCHIVE) "$(ORTOOLS_URL)"
-	tar -xzf build/ortools/$(ORTOOLS_ARCHIVE) -C build/ortools
+	$(call step,download-ortools,mkdir -p build/ortools \
+	  && curl -L --fail --retry 3 -o build/ortools/$(ORTOOLS_ARCHIVE) "$(ORTOOLS_URL)" \
+	  && tar -xzf build/ortools/$(ORTOOLS_ARCHIVE) -C build/ortools)
 
 $(OPTIMARU_ROOT)/PKG-INFO:
-	mkdir -p build/optimaru
-	curl -L --fail --retry 3 -o build/optimaru/$(OPTIMARU_SDIST) "$(OPTIMARU_SDIST_URL)"
-	echo "$(OPTIMARU_SDIST_SHA256)  build/optimaru/$(OPTIMARU_SDIST)" | sha256sum --check --strict
-	tar -xzf build/optimaru/$(OPTIMARU_SDIST) -C build/optimaru
-	test -f "$@"
+	$(call step,download-optimaru,mkdir -p build/optimaru \
+	  && curl -L --fail --retry 3 -o build/optimaru/$(OPTIMARU_SDIST) "$(OPTIMARU_SDIST_URL)" \
+	  && echo "$(OPTIMARU_SDIST_SHA256)  build/optimaru/$(OPTIMARU_SDIST)" | sha256sum --check --strict \
+	  && tar -xzf build/optimaru/$(OPTIMARU_SDIST) -C build/optimaru \
+	  && test -f "$@")
 
 build-cvrp: banner install-python-deps build-cvrp-timefold build-cvrp-solverforge build-cvrp-ortools build-cvrp-optimaru
 
 build-cvrp-python-deps: install-python-deps
 
 build-cvrp-timefold: banner
-	$(MAVEN_ENV) mvn -f $(CVRP_TIMEFOLD_POM) package -q
+	$(call step,cvrp-timefold,$(MAVEN_ENV) mvn -f $(CVRP_TIMEFOLD_POM) package -q)
 
 build-cvrp-ortools: banner $(ORTOOLS_ROOT)/lib64/cmake/ortools/ortoolsConfig.cmake
-	cmake -S $(CVRP_ORTOOLS_DIR) -B build/cvrp-ortools -DCMAKE_PREFIX_PATH="$(ORTOOLS_ROOT)" -DORTOOLS_ROOT="$(ORTOOLS_ROOT)"
-	cmake --build build/cvrp-ortools --parallel
-	mkdir -p $(CVRP_ORTOOLS_DIR)/target
-	cp build/cvrp-ortools/cvrp_ortools $(CVRP_ORTOOLS_DIR)/target/
+	$(call step,cvrp-ortools,cmake -S $(CVRP_ORTOOLS_DIR) -B build/cvrp-ortools -DCMAKE_PREFIX_PATH="$(ORTOOLS_ROOT)" -DORTOOLS_ROOT="$(ORTOOLS_ROOT)" \
+	  && cmake --build build/cvrp-ortools --parallel \
+	  && mkdir -p $(CVRP_ORTOOLS_DIR)/target \
+	  && cp build/cvrp-ortools/cvrp_ortools $(CVRP_ORTOOLS_DIR)/target/)
 
 build-cvrp-optimaru: banner $(OPTIMARU_ROOT)/PKG-INFO
-	cmake -S $(CVRP_OPTIMARU_DIR) -B build/cvrp-optimaru $(OPTIMARU_CMAKE_ARGS)
-	cmake --build build/cvrp-optimaru --parallel
-	mkdir -p $(CVRP_OPTIMARU_DIR)/target
-	cp build/cvrp-optimaru/cvrp_optimaru $(CVRP_OPTIMARU_DIR)/target/
+	$(call step,cvrp-optimaru,cmake -S $(CVRP_OPTIMARU_DIR) -B build/cvrp-optimaru $(OPTIMARU_CMAKE_ARGS) \
+	  && cmake --build build/cvrp-optimaru --parallel \
+	  && mkdir -p $(CVRP_OPTIMARU_DIR)/target \
+	  && cp build/cvrp-optimaru/cvrp_optimaru $(CVRP_OPTIMARU_DIR)/target/)
 
 build-cvrp-solverforge: banner install-python-deps verify-solverforge-config-parity
-	cd $(CVRP_SOLVERFORGE_DIR) && PIP_DISABLE_PIP_VERSION_CHECK=1 maturin develop --release --locked --pip-path "$(PIP)"
+	$(call step,cvrp-solverforge,cd $(CVRP_SOLVERFORGE_DIR) && PIP_DISABLE_PIP_VERSION_CHECK=1 maturin develop --release --locked --pip-path "$(PIP)")
 
 bench-cvrp: build-cvrp
-	$(PINNED_CVRP_BENCH) "$(PYTHON)" scripts/run_benchmark.py cvrp $(BENCH_CONFIG_ARG) $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_CVRP_BENCH) "$(PYTHON)" scripts/run_benchmark.py cvrp $(BENCH_CONFIG_ARG) $(BENCH_ARGS)
 
 bench-cvrp-db: build-cvrp db-migrate
-	$(PINNED_CVRP_BENCH) "$(PYTHON)" scripts/run_benchmark.py cvrp $(BENCH_CONFIG_ARG) $(BENCH_DB_ARGS) $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_CVRP_BENCH) "$(PYTHON)" scripts/run_benchmark.py cvrp $(BENCH_CONFIG_ARG) $(BENCH_DB_ARGS) $(BENCH_ARGS)
 
 bench-cvrp-quick: build-cvrp
-	$(PINNED_CVRP_BENCH) "$(PYTHON)" scripts/run_benchmark.py cvrp $(BENCH_CONFIG_ARG) --run-kind quick --num-instances 3 --time-limits 1 10 $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_CVRP_BENCH) "$(PYTHON)" scripts/run_benchmark.py cvrp $(BENCH_CONFIG_ARG) --run-kind quick --num-instances 3 --time-limits 1 10 $(BENCH_ARGS)
 
 bench-cvrp-quick-db: build-cvrp db-migrate
-	$(PINNED_CVRP_BENCH) "$(PYTHON)" scripts/run_benchmark.py cvrp $(BENCH_CONFIG_ARG) --run-kind quick --num-instances 3 --time-limits 1 10 $(BENCH_DB_ARGS) $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_CVRP_BENCH) "$(PYTHON)" scripts/run_benchmark.py cvrp $(BENCH_CONFIG_ARG) --run-kind quick --num-instances 3 --time-limits 1 10 $(BENCH_DB_ARGS) $(BENCH_ARGS)
 
 bench-cvrp-solverforge: build-cvrp-solverforge
-	$(PINNED_CVRP_BENCH) "$(PYTHON)" scripts/run_benchmark.py cvrp $(BENCH_CONFIG_ARG) --solver solverforge $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_CVRP_BENCH) "$(PYTHON)" scripts/run_benchmark.py cvrp $(BENCH_CONFIG_ARG) --solver solverforge $(BENCH_ARGS)
 
 bench-cvrp-solverforge-db: build-cvrp-solverforge db-migrate
-	$(PINNED_CVRP_BENCH) "$(PYTHON)" scripts/run_benchmark.py cvrp $(BENCH_CONFIG_ARG) --solver solverforge $(BENCH_DB_ARGS) $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_CVRP_BENCH) "$(PYTHON)" scripts/run_benchmark.py cvrp $(BENCH_CONFIG_ARG) --solver solverforge $(BENCH_DB_ARGS) $(BENCH_ARGS)
 
 bench-cvrp-solverforge-quick: build-cvrp-solverforge
-	$(PINNED_CVRP_BENCH) "$(PYTHON)" scripts/run_benchmark.py cvrp $(BENCH_CONFIG_ARG) --run-kind quick --solver solverforge --num-instances 3 --time-limits 1 10 $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_CVRP_BENCH) "$(PYTHON)" scripts/run_benchmark.py cvrp $(BENCH_CONFIG_ARG) --run-kind quick --solver solverforge --num-instances 3 --time-limits 1 10 $(BENCH_ARGS)
 
 bench-cvrp-solverforge-quick-db: build-cvrp-solverforge db-migrate
-	$(PINNED_CVRP_BENCH) "$(PYTHON)" scripts/run_benchmark.py cvrp $(BENCH_CONFIG_ARG) --run-kind quick --solver solverforge --num-instances 3 --time-limits 1 10 $(BENCH_DB_ARGS) $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_CVRP_BENCH) "$(PYTHON)" scripts/run_benchmark.py cvrp $(BENCH_CONFIG_ARG) --run-kind quick --solver solverforge --num-instances 3 --time-limits 1 10 $(BENCH_DB_ARGS) $(BENCH_ARGS)
 
 # ============== Thread Study ==============
 # Native SolverForge against itself across move-thread counts. Results stay in
 # local CSVs and a markdown report; they never enter the warehouse rankings.
 thread-study: build-cvrp-solverforge build-employee-scheduling-solverforge
 	mkdir -p $(THREAD_STUDY_DIR)
-	$(PINNED_THREAD_STUDY) "$(PYTHON)" scripts/run_benchmark.py cvrp --config "$(THREAD_STUDY_CONFIG)" --output $(THREAD_STUDY_DIR)/cvrp.csv $(BENCH_ARGS)
-	$(PINNED_THREAD_STUDY) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling --config "$(THREAD_STUDY_CONFIG)" --output $(THREAD_STUDY_DIR)/employee-scheduling.csv $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_THREAD_STUDY) "$(PYTHON)" scripts/run_benchmark.py cvrp --config "$(THREAD_STUDY_CONFIG)" --output $(THREAD_STUDY_DIR)/cvrp.csv $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_THREAD_STUDY) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling --config "$(THREAD_STUDY_CONFIG)" --output $(THREAD_STUDY_DIR)/employee-scheduling.csv $(BENCH_ARGS)
 	$(MAKE) thread-study-report
 
 thread-study-report: banner
@@ -383,47 +418,47 @@ validate-cvrp: banner
 build-employee-scheduling: banner install-python-deps build-employee-scheduling-timefold build-employee-scheduling-solverforge build-employee-scheduling-ortools build-employee-scheduling-optimaru
 
 build-employee-scheduling-timefold: banner
-	$(MAVEN_ENV) mvn -f $(EMPLOYEE_TIMEFOLD_POM) package -q
+	$(call step,employee-timefold,$(MAVEN_ENV) mvn -f $(EMPLOYEE_TIMEFOLD_POM) package -q)
 
 build-employee-scheduling-optimaru: banner $(OPTIMARU_ROOT)/PKG-INFO
-	cmake -S $(EMPLOYEE_OPTIMARU_DIR) -B build/employee-scheduling-optimaru $(OPTIMARU_CMAKE_ARGS)
-	cmake --build build/employee-scheduling-optimaru --parallel
-	mkdir -p $(EMPLOYEE_OPTIMARU_DIR)/target
-	cp build/employee-scheduling-optimaru/employee_scheduling_optimaru $(EMPLOYEE_OPTIMARU_DIR)/target/
+	$(call step,employee-scheduling-optimaru,cmake -S $(EMPLOYEE_OPTIMARU_DIR) -B build/employee-scheduling-optimaru $(OPTIMARU_CMAKE_ARGS) \
+	  && cmake --build build/employee-scheduling-optimaru --parallel \
+	  && mkdir -p $(EMPLOYEE_OPTIMARU_DIR)/target \
+	  && cp build/employee-scheduling-optimaru/employee_scheduling_optimaru $(EMPLOYEE_OPTIMARU_DIR)/target/)
 
 build-employee-scheduling-ortools: banner $(ORTOOLS_ROOT)/lib64/cmake/ortools/ortoolsConfig.cmake
-	cmake -S $(EMPLOYEE_ORTOOLS_DIR) -B build/employee-scheduling-ortools -DCMAKE_PREFIX_PATH="$(ORTOOLS_ROOT)" -DORTOOLS_ROOT="$(ORTOOLS_ROOT)"
-	cmake --build build/employee-scheduling-ortools --parallel
-	mkdir -p $(EMPLOYEE_ORTOOLS_DIR)/target
-	cp build/employee-scheduling-ortools/employee_scheduling_ortools $(EMPLOYEE_ORTOOLS_DIR)/target/
+	$(call step,employee-scheduling-ortools,cmake -S $(EMPLOYEE_ORTOOLS_DIR) -B build/employee-scheduling-ortools -DCMAKE_PREFIX_PATH="$(ORTOOLS_ROOT)" -DORTOOLS_ROOT="$(ORTOOLS_ROOT)" \
+	  && cmake --build build/employee-scheduling-ortools --parallel \
+	  && mkdir -p $(EMPLOYEE_ORTOOLS_DIR)/target \
+	  && cp build/employee-scheduling-ortools/employee_scheduling_ortools $(EMPLOYEE_ORTOOLS_DIR)/target/)
 
 build-employee-scheduling-solverforge: banner install-python-deps verify-solverforge-config-parity
-	cd $(EMPLOYEE_SOLVERFORGE_DIR) && maturin build --release --locked -i "$(PYTHON)"
-	PIP_DISABLE_PIP_VERSION_CHECK=1 "$(PIP)" install --force-reinstall $$(ls -t $(EMPLOYEE_SOLVERFORGE_DIR)/target/wheels/*.whl | head -1)
+	$(call step,employee-solverforge,cd $(EMPLOYEE_SOLVERFORGE_DIR) && maturin build --release --locked -i "$(PYTHON)" \
+	  && PIP_DISABLE_PIP_VERSION_CHECK=1 "$(PIP)" install --force-reinstall $$(ls -t $(EMPLOYEE_SOLVERFORGE_DIR)/target/wheels/*.whl | head -1))
 
 bench-employee-scheduling: build-employee-scheduling
-	$(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(BENCH_CONFIG_ARG) --dataset-set canonical --time-limits 1 10 60 $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(BENCH_CONFIG_ARG) --dataset-set canonical --time-limits 1 10 60 $(BENCH_ARGS)
 
 bench-employee-scheduling-db: build-employee-scheduling db-migrate
-	$(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(BENCH_CONFIG_ARG) --dataset-set canonical --time-limits 1 10 60 $(BENCH_DB_ARGS) $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(BENCH_CONFIG_ARG) --dataset-set canonical --time-limits 1 10 60 $(BENCH_DB_ARGS) $(BENCH_ARGS)
 
 bench-employee-scheduling-quick: build-employee-scheduling
-	$(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(BENCH_CONFIG_ARG) --run-kind quick --datasets n005w4 --time-limits 1 10 $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(BENCH_CONFIG_ARG) --run-kind quick --datasets n005w4 --time-limits 1 10 $(BENCH_ARGS)
 
 bench-employee-scheduling-quick-db: build-employee-scheduling db-migrate
-	$(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(BENCH_CONFIG_ARG) --run-kind quick --datasets n005w4 --time-limits 1 10 $(BENCH_DB_ARGS) $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(BENCH_CONFIG_ARG) --run-kind quick --datasets n005w4 --time-limits 1 10 $(BENCH_DB_ARGS) $(BENCH_ARGS)
 
 bench-employee-scheduling-solverforge: build-employee-scheduling-solverforge
-	$(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(BENCH_CONFIG_ARG) --solver solverforge --dataset-set canonical --time-limits 1 10 60 $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(BENCH_CONFIG_ARG) --solver solverforge --dataset-set canonical --time-limits 1 10 60 $(BENCH_ARGS)
 
 bench-employee-scheduling-solverforge-db: build-employee-scheduling-solverforge db-migrate
-	$(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(BENCH_CONFIG_ARG) --solver solverforge --dataset-set canonical --time-limits 1 10 60 $(BENCH_DB_ARGS) $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(BENCH_CONFIG_ARG) --solver solverforge --dataset-set canonical --time-limits 1 10 60 $(BENCH_DB_ARGS) $(BENCH_ARGS)
 
 bench-employee-scheduling-solverforge-quick: build-employee-scheduling-solverforge
-	$(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(BENCH_CONFIG_ARG) --run-kind quick --solver solverforge --datasets n005w4 --time-limits 1 10 $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(BENCH_CONFIG_ARG) --run-kind quick --solver solverforge --datasets n005w4 --time-limits 1 10 $(BENCH_ARGS)
 
 bench-employee-scheduling-solverforge-quick-db: build-employee-scheduling-solverforge db-migrate
-	$(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(BENCH_CONFIG_ARG) --run-kind quick --solver solverforge --datasets n005w4 --time-limits 1 10 $(BENCH_DB_ARGS) $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(BENCH_CONFIG_ARG) --run-kind quick --solver solverforge --datasets n005w4 --time-limits 1 10 $(BENCH_DB_ARGS) $(BENCH_ARGS)
 
 # Share the cron lock without redirecting the benchmark output.
 bench-nightly-manual:
@@ -435,17 +470,22 @@ bench-nightly-manual:
 # run, and the recipe exits with the first non-zero status.
 bench-nightly-db: build-cvrp build-employee-scheduling build-job-shop-scheduling build-hospital-scale build-delivery-scale db-migrate
 	status=0; \
-	$(PINNED_HOSPITAL_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py hospital-scale $(NIGHTLY_CONFIG_ARG) $(BENCH_DB_ARGS) $(NIGHTLY_ARGS) & \
+	display_journal=$$($(DISPLAY_CTL) start-renderer); \
+	if [ -n "$$display_journal" ]; then \
+		export BENCH_DISPLAY_JOURNAL="$$display_journal"; \
+		trap '$(DISPLAY_CTL) stop-renderer --journal "$$display_journal"' EXIT; \
+	fi; \
+	$(DISPLAY_LAUNCHER) -- $(PINNED_HOSPITAL_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py hospital-scale $(NIGHTLY_CONFIG_ARG) $(BENCH_DB_ARGS) $(NIGHTLY_ARGS) & \
 	hospital_scale_pid=$$!; \
-	$(PINNED_DELIVERY_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py delivery-scale $(NIGHTLY_CONFIG_ARG) $(BENCH_DB_ARGS) $(NIGHTLY_ARGS) & \
+	$(DISPLAY_LAUNCHER) -- $(PINNED_DELIVERY_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py delivery-scale $(NIGHTLY_CONFIG_ARG) $(BENCH_DB_ARGS) $(NIGHTLY_ARGS) & \
 	delivery_scale_pid=$$!; \
 	wait $$hospital_scale_pid || { rc=$$?; [ $$status -ne 0 ] || status=$$rc; }; \
 	wait $$delivery_scale_pid || { rc=$$?; [ $$status -ne 0 ] || status=$$rc; }; \
-	$(PINNED_CVRP_BENCH) "$(PYTHON)" scripts/run_benchmark.py cvrp $(NIGHTLY_CONFIG_ARG) $(BENCH_DB_ARGS) $(NIGHTLY_ARGS) & \
+	$(DISPLAY_LAUNCHER) -- $(PINNED_CVRP_BENCH) "$(PYTHON)" scripts/run_benchmark.py cvrp $(NIGHTLY_CONFIG_ARG) $(BENCH_DB_ARGS) $(NIGHTLY_ARGS) & \
 	cvrp_pid=$$!; \
-	$(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(NIGHTLY_CONFIG_ARG) $(BENCH_DB_ARGS) $(NIGHTLY_ARGS) & \
+	$(DISPLAY_LAUNCHER) -- $(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(NIGHTLY_CONFIG_ARG) $(BENCH_DB_ARGS) $(NIGHTLY_ARGS) & \
 	employee_pid=$$!; \
-	$(PINNED_JOBSHOP_BENCH) "$(PYTHON)" scripts/run_benchmark.py job-shop-scheduling $(NIGHTLY_CONFIG_ARG) $(BENCH_DB_ARGS) $(NIGHTLY_ARGS) & \
+	$(DISPLAY_LAUNCHER) -- $(PINNED_JOBSHOP_BENCH) "$(PYTHON)" scripts/run_benchmark.py job-shop-scheduling $(NIGHTLY_CONFIG_ARG) $(BENCH_DB_ARGS) $(NIGHTLY_ARGS) & \
 	jobshop_pid=$$!; \
 	wait $$cvrp_pid || { rc=$$?; [ $$status -ne 0 ] || status=$$rc; }; \
 	wait $$employee_pid || { rc=$$?; [ $$status -ne 0 ] || status=$$rc; }; \
@@ -467,47 +507,47 @@ normalize-results: banner
 build-job-shop-scheduling: banner install-python-deps build-job-shop-scheduling-solverforge build-job-shop-scheduling-timefold build-job-shop-scheduling-ortools build-job-shop-scheduling-optimaru
 
 build-job-shop-scheduling-solverforge: banner install-python-deps verify-solverforge-config-parity
-	cd $(JOBSHOP_SOLVERFORGE_DIR) && maturin build --release --locked -i "$(PYTHON)"
-	PIP_DISABLE_PIP_VERSION_CHECK=1 "$(PIP)" install --force-reinstall $$(ls -t $(JOBSHOP_SOLVERFORGE_DIR)/target/wheels/*.whl | head -1)
+	$(call step,jobshop-solverforge,cd $(JOBSHOP_SOLVERFORGE_DIR) && maturin build --release --locked -i "$(PYTHON)" \
+	  && PIP_DISABLE_PIP_VERSION_CHECK=1 "$(PIP)" install --force-reinstall $$(ls -t $(JOBSHOP_SOLVERFORGE_DIR)/target/wheels/*.whl | head -1))
 
 build-job-shop-scheduling-timefold: banner
-	$(MAVEN_ENV) mvn -f $(JOBSHOP_TIMEFOLD_POM) package -q
+	$(call step,jobshop-timefold,$(MAVEN_ENV) mvn -f $(JOBSHOP_TIMEFOLD_POM) package -q)
 
 build-job-shop-scheduling-optimaru: banner $(OPTIMARU_ROOT)/PKG-INFO
-	cmake -S $(JOBSHOP_OPTIMARU_DIR) -B build/job-shop-scheduling-optimaru $(OPTIMARU_CMAKE_ARGS)
-	cmake --build build/job-shop-scheduling-optimaru --parallel
-	mkdir -p $(JOBSHOP_OPTIMARU_DIR)/target
-	cp build/job-shop-scheduling-optimaru/job_shop_scheduling_optimaru $(JOBSHOP_OPTIMARU_DIR)/target/
+	$(call step,job-shop-scheduling-optimaru,cmake -S $(JOBSHOP_OPTIMARU_DIR) -B build/job-shop-scheduling-optimaru $(OPTIMARU_CMAKE_ARGS) \
+	  && cmake --build build/job-shop-scheduling-optimaru --parallel \
+	  && mkdir -p $(JOBSHOP_OPTIMARU_DIR)/target \
+	  && cp build/job-shop-scheduling-optimaru/job_shop_scheduling_optimaru $(JOBSHOP_OPTIMARU_DIR)/target/)
 
 build-job-shop-scheduling-ortools: banner $(ORTOOLS_ROOT)/lib64/cmake/ortools/ortoolsConfig.cmake
-	cmake -S $(JOBSHOP_ORTOOLS_DIR) -B build/job-shop-scheduling-ortools -DCMAKE_PREFIX_PATH="$(ORTOOLS_ROOT)" -DORTOOLS_ROOT="$(ORTOOLS_ROOT)"
-	cmake --build build/job-shop-scheduling-ortools --parallel
-	mkdir -p $(JOBSHOP_ORTOOLS_DIR)/target
-	cp build/job-shop-scheduling-ortools/job_shop_scheduling_ortools $(JOBSHOP_ORTOOLS_DIR)/target/
+	$(call step,job-shop-scheduling-ortools,cmake -S $(JOBSHOP_ORTOOLS_DIR) -B build/job-shop-scheduling-ortools -DCMAKE_PREFIX_PATH="$(ORTOOLS_ROOT)" -DORTOOLS_ROOT="$(ORTOOLS_ROOT)" \
+	  && cmake --build build/job-shop-scheduling-ortools --parallel \
+	  && mkdir -p $(JOBSHOP_ORTOOLS_DIR)/target \
+	  && cp build/job-shop-scheduling-ortools/job_shop_scheduling_ortools $(JOBSHOP_ORTOOLS_DIR)/target/)
 
 bench-job-shop-scheduling: build-job-shop-scheduling
-	$(PINNED_JOBSHOP_BENCH) "$(PYTHON)" scripts/run_benchmark.py job-shop-scheduling $(BENCH_CONFIG_ARG) --dataset-set canonical --time-limits 1 10 60 $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_JOBSHOP_BENCH) "$(PYTHON)" scripts/run_benchmark.py job-shop-scheduling $(BENCH_CONFIG_ARG) --dataset-set canonical --time-limits 1 10 60 $(BENCH_ARGS)
 
 bench-job-shop-scheduling-db: build-job-shop-scheduling db-migrate
-	$(PINNED_JOBSHOP_BENCH) "$(PYTHON)" scripts/run_benchmark.py job-shop-scheduling $(BENCH_CONFIG_ARG) --dataset-set canonical --time-limits 1 10 60 $(BENCH_DB_ARGS) $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_JOBSHOP_BENCH) "$(PYTHON)" scripts/run_benchmark.py job-shop-scheduling $(BENCH_CONFIG_ARG) --dataset-set canonical --time-limits 1 10 60 $(BENCH_DB_ARGS) $(BENCH_ARGS)
 
 bench-job-shop-scheduling-quick: build-job-shop-scheduling
-	$(PINNED_JOBSHOP_BENCH) "$(PYTHON)" scripts/run_benchmark.py job-shop-scheduling $(BENCH_CONFIG_ARG) --run-kind quick --dataset-set quick --time-limits 1 10 $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_JOBSHOP_BENCH) "$(PYTHON)" scripts/run_benchmark.py job-shop-scheduling $(BENCH_CONFIG_ARG) --run-kind quick --dataset-set quick --time-limits 1 10 $(BENCH_ARGS)
 
 bench-job-shop-scheduling-quick-db: build-job-shop-scheduling db-migrate
-	$(PINNED_JOBSHOP_BENCH) "$(PYTHON)" scripts/run_benchmark.py job-shop-scheduling $(BENCH_CONFIG_ARG) --run-kind quick --dataset-set quick --time-limits 1 10 $(BENCH_DB_ARGS) $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_JOBSHOP_BENCH) "$(PYTHON)" scripts/run_benchmark.py job-shop-scheduling $(BENCH_CONFIG_ARG) --run-kind quick --dataset-set quick --time-limits 1 10 $(BENCH_DB_ARGS) $(BENCH_ARGS)
 
 bench-job-shop-scheduling-solverforge: build-job-shop-scheduling-solverforge
-	$(PINNED_JOBSHOP_BENCH) "$(PYTHON)" scripts/run_benchmark.py job-shop-scheduling $(BENCH_CONFIG_ARG) --solver solverforge --dataset-set canonical --time-limits 1 10 60 $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_JOBSHOP_BENCH) "$(PYTHON)" scripts/run_benchmark.py job-shop-scheduling $(BENCH_CONFIG_ARG) --solver solverforge --dataset-set canonical --time-limits 1 10 60 $(BENCH_ARGS)
 
 bench-job-shop-scheduling-solverforge-db: build-job-shop-scheduling-solverforge db-migrate
-	$(PINNED_JOBSHOP_BENCH) "$(PYTHON)" scripts/run_benchmark.py job-shop-scheduling $(BENCH_CONFIG_ARG) --solver solverforge --dataset-set canonical --time-limits 1 10 60 $(BENCH_DB_ARGS) $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_JOBSHOP_BENCH) "$(PYTHON)" scripts/run_benchmark.py job-shop-scheduling $(BENCH_CONFIG_ARG) --solver solverforge --dataset-set canonical --time-limits 1 10 60 $(BENCH_DB_ARGS) $(BENCH_ARGS)
 
 bench-job-shop-scheduling-solverforge-quick: build-job-shop-scheduling-solverforge
-	$(PINNED_JOBSHOP_BENCH) "$(PYTHON)" scripts/run_benchmark.py job-shop-scheduling $(BENCH_CONFIG_ARG) --run-kind quick --solver solverforge --dataset-set quick --time-limits 1 10 $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_JOBSHOP_BENCH) "$(PYTHON)" scripts/run_benchmark.py job-shop-scheduling $(BENCH_CONFIG_ARG) --run-kind quick --solver solverforge --dataset-set quick --time-limits 1 10 $(BENCH_ARGS)
 
 bench-job-shop-scheduling-solverforge-quick-db: build-job-shop-scheduling-solverforge db-migrate
-	$(PINNED_JOBSHOP_BENCH) "$(PYTHON)" scripts/run_benchmark.py job-shop-scheduling $(BENCH_CONFIG_ARG) --run-kind quick --solver solverforge --dataset-set quick --time-limits 1 10 $(BENCH_DB_ARGS) $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_JOBSHOP_BENCH) "$(PYTHON)" scripts/run_benchmark.py job-shop-scheduling $(BENCH_CONFIG_ARG) --run-kind quick --solver solverforge --dataset-set quick --time-limits 1 10 $(BENCH_DB_ARGS) $(BENCH_ARGS)
 
 validate-job-shop-scheduling: banner
 	cd $(JOBSHOP_ROOT) && PYTHONPATH=../../src:src "$(PYTHON)" scripts/validate_all.py
@@ -515,35 +555,35 @@ validate-job-shop-scheduling: banner
 build-hospital-scale: banner install-python-deps build-hospital-scale-solverforge build-hospital-scale-timefold build-hospital-scale-ortools build-hospital-scale-optimaru
 
 build-hospital-scale-solverforge: banner install-python-deps
-	cd $(HOSPITAL_SCALE_SOLVERFORGE_DIR) && maturin build --release --locked -i "$(PYTHON)"
-	PIP_DISABLE_PIP_VERSION_CHECK=1 "$(PIP)" install --force-reinstall $$(ls -t $(HOSPITAL_SCALE_SOLVERFORGE_DIR)/target/wheels/*.whl | head -1)
+	$(call step,hospital-solverforge,cd $(HOSPITAL_SCALE_SOLVERFORGE_DIR) && maturin build --release --locked -i "$(PYTHON)" \
+	  && PIP_DISABLE_PIP_VERSION_CHECK=1 "$(PIP)" install --force-reinstall $$(ls -t $(HOSPITAL_SCALE_SOLVERFORGE_DIR)/target/wheels/*.whl | head -1))
 
 build-hospital-scale-timefold: banner
-	$(MAVEN_ENV) mvn -f $(HOSPITAL_SCALE_TIMEFOLD_POM) package -q
+	$(call step,hospital-timefold,$(MAVEN_ENV) mvn -f $(HOSPITAL_SCALE_TIMEFOLD_POM) package -q)
 
 build-hospital-scale-ortools: banner $(ORTOOLS_ROOT)/lib64/cmake/ortools/ortoolsConfig.cmake
-	cmake -S $(HOSPITAL_SCALE_ORTOOLS_DIR) -B build/hospital-scale-ortools -DCMAKE_PREFIX_PATH="$(ORTOOLS_ROOT)" -DORTOOLS_ROOT="$(ORTOOLS_ROOT)"
-	cmake --build build/hospital-scale-ortools --parallel
-	mkdir -p $(HOSPITAL_SCALE_ORTOOLS_DIR)/target
-	cp build/hospital-scale-ortools/hospital_scale_ortools $(HOSPITAL_SCALE_ORTOOLS_DIR)/target/
+	$(call step,hospital-scale-ortools,cmake -S $(HOSPITAL_SCALE_ORTOOLS_DIR) -B build/hospital-scale-ortools -DCMAKE_PREFIX_PATH="$(ORTOOLS_ROOT)" -DORTOOLS_ROOT="$(ORTOOLS_ROOT)" \
+	  && cmake --build build/hospital-scale-ortools --parallel \
+	  && mkdir -p $(HOSPITAL_SCALE_ORTOOLS_DIR)/target \
+	  && cp build/hospital-scale-ortools/hospital_scale_ortools $(HOSPITAL_SCALE_ORTOOLS_DIR)/target/)
 
 build-hospital-scale-optimaru: banner $(OPTIMARU_ROOT)/PKG-INFO
-	cmake -S $(HOSPITAL_SCALE_OPTIMARU_DIR) -B build/hospital-scale-optimaru $(OPTIMARU_CMAKE_ARGS)
-	cmake --build build/hospital-scale-optimaru --parallel
-	mkdir -p $(HOSPITAL_SCALE_OPTIMARU_DIR)/target
-	cp build/hospital-scale-optimaru/hospital_scale_optimaru $(HOSPITAL_SCALE_OPTIMARU_DIR)/target/
+	$(call step,hospital-scale-optimaru,cmake -S $(HOSPITAL_SCALE_OPTIMARU_DIR) -B build/hospital-scale-optimaru $(OPTIMARU_CMAKE_ARGS) \
+	  && cmake --build build/hospital-scale-optimaru --parallel \
+	  && mkdir -p $(HOSPITAL_SCALE_OPTIMARU_DIR)/target \
+	  && cp build/hospital-scale-optimaru/hospital_scale_optimaru $(HOSPITAL_SCALE_OPTIMARU_DIR)/target/)
 
 bench-hospital-scale: build-hospital-scale
-	$(PINNED_HOSPITAL_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py hospital-scale $(BENCH_CONFIG_ARG) --dataset-set canonical --time-limits 300 $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_HOSPITAL_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py hospital-scale $(BENCH_CONFIG_ARG) --dataset-set canonical --time-limits 300 $(BENCH_ARGS)
 
 bench-hospital-scale-db: build-hospital-scale db-migrate
-	$(PINNED_HOSPITAL_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py hospital-scale $(BENCH_CONFIG_ARG) --dataset-set canonical --time-limits 300 $(BENCH_DB_ARGS) $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_HOSPITAL_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py hospital-scale $(BENCH_CONFIG_ARG) --dataset-set canonical --time-limits 300 $(BENCH_DB_ARGS) $(BENCH_ARGS)
 
 bench-hospital-scale-quick: build-hospital-scale
-	$(PINNED_HOSPITAL_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py hospital-scale $(BENCH_CONFIG_ARG) --run-kind quick --dataset-set quick --time-limits 300 $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_HOSPITAL_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py hospital-scale $(BENCH_CONFIG_ARG) --run-kind quick --dataset-set quick --time-limits 300 $(BENCH_ARGS)
 
 bench-hospital-scale-quick-db: build-hospital-scale db-migrate
-	$(PINNED_HOSPITAL_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py hospital-scale $(BENCH_CONFIG_ARG) --run-kind quick --dataset-set quick --time-limits 300 $(BENCH_DB_ARGS) $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_HOSPITAL_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py hospital-scale $(BENCH_CONFIG_ARG) --run-kind quick --dataset-set quick --time-limits 300 $(BENCH_DB_ARGS) $(BENCH_ARGS)
 
 validate-hospital-scale: banner
 	PYTHONPATH=src:$(HOSPITAL_SCALE_ROOT)/src "$(PYTHON)" $(HOSPITAL_SCALE_ROOT)/scripts/generate_instances.py --check
@@ -555,35 +595,35 @@ validate-hospital-scale-model-parity: banner
 build-delivery-scale: banner install-python-deps build-delivery-scale-solverforge build-delivery-scale-timefold build-delivery-scale-ortools build-delivery-scale-optimaru
 
 build-delivery-scale-solverforge: banner install-python-deps
-	cd $(DELIVERY_SCALE_SOLVERFORGE_DIR) && maturin build --release --locked -i "$(PYTHON)"
-	PIP_DISABLE_PIP_VERSION_CHECK=1 "$(PIP)" install --force-reinstall $$(ls -t $(DELIVERY_SCALE_SOLVERFORGE_DIR)/target/wheels/*.whl | head -1)
+	$(call step,delivery-solverforge,cd $(DELIVERY_SCALE_SOLVERFORGE_DIR) && maturin build --release --locked -i "$(PYTHON)" \
+	  && PIP_DISABLE_PIP_VERSION_CHECK=1 "$(PIP)" install --force-reinstall $$(ls -t $(DELIVERY_SCALE_SOLVERFORGE_DIR)/target/wheels/*.whl | head -1))
 
 build-delivery-scale-timefold: banner
-	$(MAVEN_ENV) mvn -f $(DELIVERY_SCALE_TIMEFOLD_POM) package -q
+	$(call step,delivery-timefold,$(MAVEN_ENV) mvn -f $(DELIVERY_SCALE_TIMEFOLD_POM) package -q)
 
 build-delivery-scale-ortools: banner $(ORTOOLS_ROOT)/lib64/cmake/ortools/ortoolsConfig.cmake
-	cmake -S $(DELIVERY_SCALE_ORTOOLS_DIR) -B build/delivery-scale-ortools -DCMAKE_PREFIX_PATH="$(ORTOOLS_ROOT)" -DORTOOLS_ROOT="$(ORTOOLS_ROOT)"
-	cmake --build build/delivery-scale-ortools --parallel
-	mkdir -p $(DELIVERY_SCALE_ORTOOLS_DIR)/target
-	cp build/delivery-scale-ortools/delivery_scale_ortools $(DELIVERY_SCALE_ORTOOLS_DIR)/target/
+	$(call step,delivery-scale-ortools,cmake -S $(DELIVERY_SCALE_ORTOOLS_DIR) -B build/delivery-scale-ortools -DCMAKE_PREFIX_PATH="$(ORTOOLS_ROOT)" -DORTOOLS_ROOT="$(ORTOOLS_ROOT)" \
+	  && cmake --build build/delivery-scale-ortools --parallel \
+	  && mkdir -p $(DELIVERY_SCALE_ORTOOLS_DIR)/target \
+	  && cp build/delivery-scale-ortools/delivery_scale_ortools $(DELIVERY_SCALE_ORTOOLS_DIR)/target/)
 
 build-delivery-scale-optimaru: banner $(OPTIMARU_ROOT)/PKG-INFO
-	cmake -S $(DELIVERY_SCALE_OPTIMARU_DIR) -B build/delivery-scale-optimaru $(OPTIMARU_CMAKE_ARGS)
-	cmake --build build/delivery-scale-optimaru --parallel
-	mkdir -p $(DELIVERY_SCALE_OPTIMARU_DIR)/target
-	cp build/delivery-scale-optimaru/delivery_scale_optimaru $(DELIVERY_SCALE_OPTIMARU_DIR)/target/
+	$(call step,delivery-scale-optimaru,cmake -S $(DELIVERY_SCALE_OPTIMARU_DIR) -B build/delivery-scale-optimaru $(OPTIMARU_CMAKE_ARGS) \
+	  && cmake --build build/delivery-scale-optimaru --parallel \
+	  && mkdir -p $(DELIVERY_SCALE_OPTIMARU_DIR)/target \
+	  && cp build/delivery-scale-optimaru/delivery_scale_optimaru $(DELIVERY_SCALE_OPTIMARU_DIR)/target/)
 
 bench-delivery-scale: build-delivery-scale
-	$(PINNED_DELIVERY_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py delivery-scale $(BENCH_CONFIG_ARG) --dataset-set canonical --time-limits 300 $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_DELIVERY_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py delivery-scale $(BENCH_CONFIG_ARG) --dataset-set canonical --time-limits 300 $(BENCH_ARGS)
 
 bench-delivery-scale-db: build-delivery-scale db-migrate
-	$(PINNED_DELIVERY_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py delivery-scale $(BENCH_CONFIG_ARG) --dataset-set canonical --time-limits 300 $(BENCH_DB_ARGS) $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_DELIVERY_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py delivery-scale $(BENCH_CONFIG_ARG) --dataset-set canonical --time-limits 300 $(BENCH_DB_ARGS) $(BENCH_ARGS)
 
 bench-delivery-scale-quick: build-delivery-scale
-	$(PINNED_DELIVERY_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py delivery-scale $(BENCH_CONFIG_ARG) --run-kind quick --dataset-set quick --time-limits 300 $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_DELIVERY_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py delivery-scale $(BENCH_CONFIG_ARG) --run-kind quick --dataset-set quick --time-limits 300 $(BENCH_ARGS)
 
 bench-delivery-scale-quick-db: build-delivery-scale db-migrate
-	$(PINNED_DELIVERY_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py delivery-scale $(BENCH_CONFIG_ARG) --run-kind quick --dataset-set quick --time-limits 300 $(BENCH_DB_ARGS) $(BENCH_ARGS)
+	$(DISPLAY_LAUNCHER) -- $(PINNED_DELIVERY_SCALE_BENCH) "$(PYTHON)" scripts/run_benchmark.py delivery-scale $(BENCH_CONFIG_ARG) --run-kind quick --dataset-set quick --time-limits 300 $(BENCH_DB_ARGS) $(BENCH_ARGS)
 
 validate-delivery-scale: banner
 	PYTHONPATH=src:$(DELIVERY_SCALE_ROOT)/src "$(PYTHON)" $(DELIVERY_SCALE_ROOT)/scripts/generate_instances.py --check
