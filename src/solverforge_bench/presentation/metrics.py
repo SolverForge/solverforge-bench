@@ -59,18 +59,19 @@ def classify_outcome(row: Mapping[str, object]) -> str:
     status = row.get("termination_status")
     if status == "watchdog_timeout":
         return OUTCOME_WATCHDOG
-    if status == "model_invalid":
-        return OUTCOME_MODEL_INVALID
-    if status in {"adapter_error"} or row.get("run_error"):
-        if status == "no_solution":
-            return OUTCOME_NO_SOLUTION
-        return OUTCOME_ADAPTER_ERROR
+    # The failure path always carries a run_error message, so known
+    # termination statuses are classified first; run_error only resolves
+    # otherwise-unrecognized failures into adapter errors.
     if status == "no_solution":
         return OUTCOME_NO_SOLUTION
     if status == "no_incumbent":
         return OUTCOME_NO_INCUMBENT
     if status == "proved_infeasible":
         return OUTCOME_PROVED_INFEASIBLE
+    if status == "model_invalid":
+        return OUTCOME_MODEL_INVALID
+    if status == "adapter_error" or row.get("run_error"):
+        return OUTCOME_ADAPTER_ERROR
     if row.get("hard_feasible") is True:
         return OUTCOME_FEASIBLE
     if row.get("hard_feasible") is False:

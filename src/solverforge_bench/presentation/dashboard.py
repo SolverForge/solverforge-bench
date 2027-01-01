@@ -79,8 +79,8 @@ def _header(state: RunState) -> RenderableType:
 def _overall(state: RunState) -> RenderableType:
     recorded = sum(s.recorded for s in state.suites.values())
     expected = sum(s.expected_count for s in state.suites.values())
-    elapsed = min(
-        (elapsed_now(s) for s in state.suites.values() if elapsed_now(s) is not None),
+    elapsed = max(
+        (e for e in (elapsed_now(s) for s in state.suites.values()) if e is not None),
         default=None,
     )
     fraction = recorded / expected if expected else 0.0
@@ -109,7 +109,7 @@ def _active_attempt_panel(suite: SuiteState, width: int) -> RenderableType | Non
     elapsed = max(0.0, now - attempt.start_monotonic)
     budget = attempt.time_limit_seconds
     fraction = elapsed / budget if budget else 0.0
-    credit_boundary = budget * 1.1
+    credit_boundary = budget * suite.wall_time_tolerance
     overflow = elapsed > budget
     beyond_credit = elapsed > credit_boundary
 
@@ -211,13 +211,14 @@ def _comparison_table(suite: SuiteState) -> RenderableType | None:
                 best_cost is not None and cost is not None and float(cost) == best_cost
             )
             status = metrics.OUTCOME_LABELS[outcome]
-            status_style = (
-                "success" if outcome == metrics.OUTCOME_FEASIBLE else "failure"
-            )
+            if outcome == metrics.OUTCOME_FEASIBLE:
+                glyph, status_style = "✓", "success"
+            else:
+                glyph, status_style = "✗", "failure"
             if is_best:
                 status_text = Text(f"◆ {status}", style="best")
             else:
-                status_text = Text(f"✓ {status}", style=status_style)
+                status_text = Text(f"{glyph} {status}", style=status_style)
             wall = row.get("actual_time_seconds")
             budget_frac = float(wall) / budget if wall is not None and budget else None
             if row.get("watchdog_killed"):

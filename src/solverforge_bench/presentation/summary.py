@@ -54,8 +54,10 @@ def _status_banner(state: SuiteState) -> RenderableType:
     issues = (
         counts.get(metrics.OUTCOME_NO_SOLUTION, 0)
         + counts.get(metrics.OUTCOME_ADAPTER_ERROR, 0)
+        + counts.get(metrics.OUTCOME_MODEL_INVALID, 0)
         + counts.get(metrics.OUTCOME_INVALID_SOLUTION, 0)
         + counts.get(metrics.OUTCOME_INVALID_START, 0)
+        + counts.get(metrics.OUTCOME_INFEASIBLE, 0)
         + counts.get(metrics.OUTCOME_WATCHDOG, 0)
         + state.late_count
     )
@@ -102,6 +104,8 @@ def _counts_line(state: SuiteState) -> RenderableType:
         + counts.get(metrics.OUTCOME_MODEL_INVALID, 0)
         + counts.get(metrics.OUTCOME_INVALID_SOLUTION, 0)
         + counts.get(metrics.OUTCOME_INVALID_START, 0)
+        + counts.get(metrics.OUTCOME_INFEASIBLE, 0)
+        + counts.get(metrics.OUTCOME_WATCHDOG, 0)
     )
     if failures:
         text.append("  ·  ", style="muted")
@@ -119,9 +123,10 @@ def _is_solverforge_only(state: SuiteState) -> bool:
 
 
 def _budget_table(state: SuiteState, budget: int) -> RenderableType:
-    title = Text(f" {budget} SECOND BUDGET ".upper(), style="heading")
-    if budget >= 60:
+    if budget % 60 == 0 and budget >= 60:
         title = Text(f" {budget // 60} MINUTE BUDGET ".upper(), style="heading")
+    else:
+        title = Text(f" {budget} SECOND BUDGET ".upper(), style="heading")
     if not suite_registry.is_catalog_suite(state.benchmark):
         return _eligible_score_table(state, budget, title)
     table = Table(
@@ -236,11 +241,16 @@ def _eligible_score_table(
 
 
 def _solverforge_only_table(state: SuiteState) -> RenderableType | None:
-    """Quality progression across budgets when only SolverForge variants run."""
+    """Quality progression across budgets when only SolverForge variants run.
 
-    if not _is_solverforge_only(state) or not suite_registry.is_catalog_suite(
-        state.benchmark
-    ):
+    Every variant gets its own column so `solverforge`, `solverforge-py` and
+    thread-study variants stay separate. Huge-scale runs keep their eligible
+    score tables instead — they carry no reference value to compute gaps from.
+    """
+
+    if not _is_solverforge_only(state):
+        return None
+    if not suite_registry.is_catalog_suite(state.benchmark):
         return None
     title = Text(" QUALITY BY INSTANCE ", style="heading")
     table = Table(
@@ -250,22 +260,23 @@ def _solverforge_only_table(state: SuiteState) -> RenderableType | None:
         title_justify="left",
     )
     table.add_column("Instance")
-    for budget in state.time_limits:
-        table.add_column(f"{budget}s", justify="right")
+    columns = [
+        (solver, budget)
+        for solver in state.solver_names
+        for budget in state.time_limits
+    ]
+    for solver, budget in columns:
+        table.add_column(f"{solver} {budget}s", justify="right")
     for case in state.cases:
         line = [Text(safe_text(case.instance))]
-        for budget in state.time_limits:
-            row = state.result_by_key.get((case.instance, budget, _first_solver(state)))
+        for solver, budget in columns:
+            row = state.result_by_key.get((case.instance, budget, solver))
             if row and row.get("quality_ratio") is not None:
                 line.append(Text(format_gap(row.get("quality_ratio")), style="number"))
             else:
                 line.append(Text(MISSING, style="muted"))
         table.add_row(*line)
     return Group(title, table, Text())
-
-
-def _first_solver(state: SuiteState) -> str:
-    return state.solver_names[0] if state.solver_names else ""
 
 
 def _head_to_head(state: SuiteState) -> RenderableType | None:
@@ -280,6 +291,7 @@ def _head_to_head(state: SuiteState) -> RenderableType | None:
         title=Text(" SOLVERFORGE HEAD-TO-HEAD ", style="heading"),
         title_justify="left",
     )
+    table.add_column("Ours")
     table.add_column("Opponent")
     table.add_column("Budget", justify="right")
     table.add_column("Better", justify="right")
@@ -296,23 +308,25 @@ def _head_to_head(state: SuiteState) -> RenderableType | None:
                 ):
                     continue
                 any_row = True
+                coverage = (
+                    f"{result['paired']} +{result['ours_only']} -{result['other_only']}"
+                    if result["ours_only"] or result["other_only"]
+                    else str(result["paired"])
+                )
                 table.add_row(
-                    Text(safe_text(other), style=_solver_style(name)),
+                    Text(safe_text(name), style=_solver_style(name)),
+                    Text(safe_text(other), style=_solver_style(other)),
                     f"{budget}s",
                     Text(str(result["better"]), style="success"),
                     str(result["equal"]),
                     Text(str(result["worse"]), style="failure"),
-                    (
-                        f"{result['paired']}/{result['paired']}"
-                        if result["paired"]
-                        else Text("0", style="muted")
-                    ),
+                    coverage,
                 )
     if not any_row:
         return None
     note = Text(
-        "Same instance, same budget, eligible validated costs only; unmatched "
-        "coverage reported separately",
+        "Same instance, same budget, eligible validated costs only; +N -N = "
+        "instances only one side could score",
         style="muted",
     )
     return Group(table, note, Text())
@@ -377,6 +391,11 @@ def suite_summary(
         only = _solverforge_only_table(state)
         if only:
             parts.append(only)
+        else:
+            # Huge-scale SolverForge-only runs keep their eligible-score
+            # tables (no reference value to compute gaps from).
+            for budget in state.time_limits:
+                parts.append(_budget_table(state, budget))
     else:
         for budget in state.time_limits:
             parts.append(_budget_table(state, budget))
@@ -414,7 +433,9 @@ def render_run_summary(
 def render_machine_tail(lines: list[str]) -> RenderableType:
     text = Text()
     for line in lines:
-        text.append(safe_text(line) + "\n", style="muted")
+        # Machine tail lines are producer-generated trusted output: print
+        # verbatim so piped consumers can copy them unchanged.
+        text.append(line + "\n", style="muted")
     return text
 
 

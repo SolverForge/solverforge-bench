@@ -91,7 +91,7 @@ class PlainReporter:
         suffix = f" ({safe_text(size)})" if size else ""
         self._console.print(
             f"\n[bold]→ {safe_text(event.get('instance'))}[/]{suffix}"
-            f"  [muted]{index}/{total}[/]"
+            f"  [muted]{int(index) + 1 if isinstance(index, int) else index}/{total}[/]"
         )
 
     def _print_attempt_started(self, event: dict[str, Any]) -> None:

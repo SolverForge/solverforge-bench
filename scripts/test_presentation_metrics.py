@@ -61,18 +61,29 @@ class ClassifyOutcomeTests(unittest.TestCase):
             metrics.OUTCOME_NO_SOLUTION,
         )
 
-    def test_no_incumbent(self) -> None:
+    def test_no_incumbent_with_run_error_is_not_adapter_error(self) -> None:
+        # Real failure rows always carry a run_error message; the known
+        # termination status must still win.
         self.assertEqual(
             metrics.classify_outcome(
-                row(termination_status="no_incumbent", hard_feasible=None, cost=None)
+                row(
+                    termination_status="no_incumbent",
+                    hard_feasible=None,
+                    cost=None,
+                    run_error="NoIncumbentError: budget exhausted before first plan",
+                )
             ),
             metrics.OUTCOME_NO_INCUMBENT,
         )
 
-    def test_proved_infeasible_is_not_failed_search(self) -> None:
+    def test_proved_infeasible_with_run_error_is_not_adapter_error(self) -> None:
         self.assertEqual(
             metrics.classify_outcome(
-                row(termination_status="proved_infeasible", hard_feasible=False)
+                row(
+                    termination_status="proved_infeasible",
+                    hard_feasible=False,
+                    run_error="ProvedInfeasibleError: model has no feasible plan",
+                )
             ),
             metrics.OUTCOME_PROVED_INFEASIBLE,
         )
@@ -81,6 +92,19 @@ class ClassifyOutcomeTests(unittest.TestCase):
         self.assertEqual(
             metrics.classify_outcome(
                 row(termination_status="adapter_error", hard_feasible=None, cost=None)
+            ),
+            metrics.OUTCOME_ADAPTER_ERROR,
+        )
+
+    def test_unrecognized_status_with_run_error_is_adapter_error(self) -> None:
+        self.assertEqual(
+            metrics.classify_outcome(
+                row(
+                    termination_status=None,
+                    hard_feasible=None,
+                    cost=None,
+                    run_error="OSError: child crashed",
+                )
             ),
             metrics.OUTCOME_ADAPTER_ERROR,
         )
