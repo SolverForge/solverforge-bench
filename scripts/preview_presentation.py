@@ -24,6 +24,7 @@ from solverforge_bench.presentation.transport import (  # noqa: E402
     EventPublisher,
     Journal,
     create_journal,
+    write_journal_header,
 )
 
 SOLVERS = [
@@ -72,6 +73,9 @@ def main() -> int:
         renderer = None
     else:
         journal = create_journal()
+        # Liveness anchor: if the preview dies mid-replay, the renderer still
+        # finalizes instead of waiting forever.
+        write_journal_header(journal, producer_pid=os.getpid())
         renderer = subprocess.Popen(
             renderer_argv(journal),
             cwd=str(REPO_ROOT),

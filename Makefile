@@ -66,7 +66,7 @@ EMPLOYEE_BENCH_LOCK ?= $(BENCH_LOCK_DIR)/solverforge-bench-cpu-$(EMPLOYEE_BENCH_
 JOBSHOP_BENCH_LOCK ?= $(BENCH_LOCK_DIR)/solverforge-bench-cpu-$(JOBSHOP_BENCH_CPU).lock
 HOSPITAL_SCALE_BENCH_LOCK ?= $(BENCH_LOCK_DIR)/solverforge-bench-cpu-$(HOSPITAL_SCALE_BENCH_CPU).lock
 DELIVERY_SCALE_BENCH_LOCK ?= $(BENCH_LOCK_DIR)/solverforge-bench-cpu-$(DELIVERY_SCALE_BENCH_CPU).lock
-BENCH_ENV_COMMON := OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=$(BENCH_PYTHONPATH) BENCH_DISPLAY=$(BENCH_DISPLAY)
+BENCH_ENV_COMMON := OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONPATH=$(BENCH_PYTHONPATH) $(if $(filter-out auto,$(BENCH_DISPLAY)),BENCH_DISPLAY=$(BENCH_DISPLAY),)
 PINNED_CVRP_BENCH = taskset -c $(CVRP_BENCH_CPU) env $(BENCH_ENV_COMMON) BENCH_CPU=$(CVRP_BENCH_CPU) BENCH_LOCK=$(CVRP_BENCH_LOCK)
 PINNED_EMPLOYEE_BENCH = taskset -c $(EMPLOYEE_BENCH_CPU) env $(BENCH_ENV_COMMON) BENCH_CPU=$(EMPLOYEE_BENCH_CPU) BENCH_LOCK=$(EMPLOYEE_BENCH_LOCK)
 PINNED_JOBSHOP_BENCH = taskset -c $(JOBSHOP_BENCH_CPU) env $(BENCH_ENV_COMMON) BENCH_CPU=$(JOBSHOP_BENCH_CPU) BENCH_LOCK=$(JOBSHOP_BENCH_LOCK)
@@ -165,12 +165,12 @@ status = @printf -- "$(CYAN)$(ARROW)$(RESET) %s\n" "$(1)"
 # lines shown on failure). V=1 streams the raw output instead. The comma-free
 # commands below are a hard constraint of $(call).
 define step
-@mkdir -p "$(BUILD_LOG_DIR)"; \
-step_log="$(BUILD_LOG_DIR)/$(strip $(1)).log"; \
+@mkdir -p "$(CURDIR)/$(BUILD_LOG_DIR)"; \
+step_log="$(CURDIR)/$(BUILD_LOG_DIR)/$(strip $(1)).log"; \
 if [ "$(V)" = "1" ]; then \
 	printf -- "$(CYAN)$(ARROW)$(RESET) %s\n" "$(strip $(1))"; \
 	$(2); \
-elif $(2) >"$$step_log" 2>&1; then \
+elif ( $(2) ) >"$$step_log" 2>&1; then \
 	printf -- "  $(GREEN)ok$(RESET)    %s\n" "$(strip $(1))"; \
 else \
 	step_rc=$$?; \
@@ -269,6 +269,7 @@ verify-benchmark-contracts: banner venv
 	PYTHONPATH=$(BENCH_PYTHONPATH) "$(PYTHON)" scripts/test_presentation_summary.py
 	PYTHONPATH=$(BENCH_PYTHONPATH) "$(PYTHON)" scripts/test_presentation_dashboard.py
 	PYTHONPATH=$(BENCH_PYTHONPATH) "$(PYTHON)" scripts/test_presentation_pty.py
+	PYTHONPATH=$(BENCH_PYTHONPATH) "$(PYTHON)" scripts/test_presentation_launcher.py
 	PYTHONPATH=scripts "$(PYTHON)" scripts/test_verify_stock_solverforge_guardrails.py
 	PYTHONPATH=. "$(PYTHON)" scripts/test_reaudit_legacy_publication.py
 	PYTHONPATH=src "$(PYTHON)" scripts/test_git_provenance.py
@@ -392,7 +393,7 @@ build-cvrp-optimaru: banner $(OPTIMARU_ROOT)/PKG-INFO
 	  && cp build/cvrp-optimaru/cvrp_optimaru $(CVRP_OPTIMARU_DIR)/target/)
 
 build-cvrp-solverforge: banner install-python-deps verify-solverforge-config-parity
-	$(call step,cvrp-solverforge,cd $(CVRP_SOLVERFORGE_DIR) && PIP_DISABLE_PIP_VERSION_CHECK=1 maturin develop --release --locked --pip-path "$(PIP)")
+	$(call step,cvrp-solverforge,cd $(CURDIR)/$(CVRP_SOLVERFORGE_DIR) && PIP_DISABLE_PIP_VERSION_CHECK=1 maturin develop --release --locked --pip-path "$(PIP)")
 
 bench-cvrp: build-cvrp
 	$(DISPLAY_LAUNCHER) -- $(PINNED_CVRP_BENCH) "$(PYTHON)" scripts/run_benchmark.py cvrp $(BENCH_CONFIG_ARG) $(BENCH_ARGS)
@@ -451,8 +452,8 @@ build-employee-scheduling-ortools: banner $(ORTOOLS_ROOT)/lib64/cmake/ortools/or
 	  && cp build/employee-scheduling-ortools/employee_scheduling_ortools $(EMPLOYEE_ORTOOLS_DIR)/target/)
 
 build-employee-scheduling-solverforge: banner install-python-deps verify-solverforge-config-parity
-	$(call step,employee-solverforge,cd $(EMPLOYEE_SOLVERFORGE_DIR) && maturin build --release --locked -i "$(PYTHON)" \
-	  && PIP_DISABLE_PIP_VERSION_CHECK=1 "$(PIP)" install --force-reinstall $$(ls -t $(EMPLOYEE_SOLVERFORGE_DIR)/target/wheels/*.whl | head -1))
+	$(call step,employee-solverforge,cd $(CURDIR)/$(EMPLOYEE_SOLVERFORGE_DIR) && maturin build --release --locked -i "$(PYTHON)" \
+	  && PIP_DISABLE_PIP_VERSION_CHECK=1 "$(PIP)" install --force-reinstall $$(ls -t $(CURDIR)/$(EMPLOYEE_SOLVERFORGE_DIR)/target/wheels/*.whl | head -1))
 
 bench-employee-scheduling: build-employee-scheduling
 	$(DISPLAY_LAUNCHER) -- $(PINNED_EMPLOYEE_BENCH) "$(PYTHON)" scripts/run_benchmark.py employee-scheduling $(BENCH_CONFIG_ARG) --dataset-set canonical --time-limits 1 10 60 $(BENCH_ARGS)
@@ -525,8 +526,8 @@ normalize-results: banner
 build-job-shop-scheduling: banner install-python-deps build-job-shop-scheduling-solverforge build-job-shop-scheduling-timefold build-job-shop-scheduling-ortools build-job-shop-scheduling-optimaru
 
 build-job-shop-scheduling-solverforge: banner install-python-deps verify-solverforge-config-parity
-	$(call step,jobshop-solverforge,cd $(JOBSHOP_SOLVERFORGE_DIR) && maturin build --release --locked -i "$(PYTHON)" \
-	  && PIP_DISABLE_PIP_VERSION_CHECK=1 "$(PIP)" install --force-reinstall $$(ls -t $(JOBSHOP_SOLVERFORGE_DIR)/target/wheels/*.whl | head -1))
+	$(call step,jobshop-solverforge,cd $(CURDIR)/$(JOBSHOP_SOLVERFORGE_DIR) && maturin build --release --locked -i "$(PYTHON)" \
+	  && PIP_DISABLE_PIP_VERSION_CHECK=1 "$(PIP)" install --force-reinstall $$(ls -t $(CURDIR)/$(JOBSHOP_SOLVERFORGE_DIR)/target/wheels/*.whl | head -1))
 
 build-job-shop-scheduling-timefold: banner
 	$(call step,jobshop-timefold,$(MAVEN_ENV) mvn -f $(JOBSHOP_TIMEFOLD_POM) package -q)
@@ -573,8 +574,8 @@ validate-job-shop-scheduling: banner
 build-hospital-scale: banner install-python-deps build-hospital-scale-solverforge build-hospital-scale-timefold build-hospital-scale-ortools build-hospital-scale-optimaru
 
 build-hospital-scale-solverforge: banner install-python-deps
-	$(call step,hospital-solverforge,cd $(HOSPITAL_SCALE_SOLVERFORGE_DIR) && maturin build --release --locked -i "$(PYTHON)" \
-	  && PIP_DISABLE_PIP_VERSION_CHECK=1 "$(PIP)" install --force-reinstall $$(ls -t $(HOSPITAL_SCALE_SOLVERFORGE_DIR)/target/wheels/*.whl | head -1))
+	$(call step,hospital-solverforge,cd $(CURDIR)/$(HOSPITAL_SCALE_SOLVERFORGE_DIR) && maturin build --release --locked -i "$(PYTHON)" \
+	  && PIP_DISABLE_PIP_VERSION_CHECK=1 "$(PIP)" install --force-reinstall $$(ls -t $(CURDIR)/$(HOSPITAL_SCALE_SOLVERFORGE_DIR)/target/wheels/*.whl | head -1))
 
 build-hospital-scale-timefold: banner
 	$(call step,hospital-timefold,$(MAVEN_ENV) mvn -f $(HOSPITAL_SCALE_TIMEFOLD_POM) package -q)
@@ -613,8 +614,8 @@ validate-hospital-scale-model-parity: banner
 build-delivery-scale: banner install-python-deps build-delivery-scale-solverforge build-delivery-scale-timefold build-delivery-scale-ortools build-delivery-scale-optimaru
 
 build-delivery-scale-solverforge: banner install-python-deps
-	$(call step,delivery-solverforge,cd $(DELIVERY_SCALE_SOLVERFORGE_DIR) && maturin build --release --locked -i "$(PYTHON)" \
-	  && PIP_DISABLE_PIP_VERSION_CHECK=1 "$(PIP)" install --force-reinstall $$(ls -t $(DELIVERY_SCALE_SOLVERFORGE_DIR)/target/wheels/*.whl | head -1))
+	$(call step,delivery-solverforge,cd $(CURDIR)/$(DELIVERY_SCALE_SOLVERFORGE_DIR) && maturin build --release --locked -i "$(PYTHON)" \
+	  && PIP_DISABLE_PIP_VERSION_CHECK=1 "$(PIP)" install --force-reinstall $$(ls -t $(CURDIR)/$(DELIVERY_SCALE_SOLVERFORGE_DIR)/target/wheels/*.whl | head -1))
 
 build-delivery-scale-timefold: banner
 	$(call step,delivery-timefold,$(MAVEN_ENV) mvn -f $(DELIVERY_SCALE_TIMEFOLD_POM) package -q)
