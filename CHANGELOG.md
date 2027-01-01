@@ -1,6 +1,41 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+## [0.1.13](https://github.com/SolverForge/solverforge-bench/compare/v0.1.12...v0.1.13) (2027-01-01)
+
+
+### Features
+
+* **harness:** publish presentation events from the shared runner ([715ed76](https://github.com/SolverForge/solverforge-bench/commit/715ed76c4d96546fa8557562743828849ad227dd))
+* **presentation:** add rich theme, formatting and display-mode core ([fc5ade7](https://github.com/SolverForge/solverforge-bench/commit/fc5ade7bd1c325fd4e2c2684a7248cd42f52640b))
+* **presentation:** animated preview replay without running benchmarks ([6550054](https://github.com/SolverForge/solverforge-bench/commit/6550054c0da2ee3fb3d399b554b927f3caada81d))
+* **presentation:** event contract, run state and result metrics ([a07267b](https://github.com/SolverForge/solverforge-bench/commit/a07267b6a88ab32f6d1701d55ccd88df929991fc))
+* **presentation:** live dashboard renderer with run-scoped journal transport ([927006f](https://github.com/SolverForge/solverforge-bench/commit/927006fa39faf4884c66556925035038286ff7b0))
+* **presentation:** permanent summary reports and plain reporter ([cfcb3f1](https://github.com/SolverForge/solverforge-bench/commit/cfcb3f1fb377d35fe699babd705c7d1182c8c47b))
+
+
+### Bug Fixes
+
+* **display:** keep one renderer alive across both nightly waves ([4337654](https://github.com/SolverForge/solverforge-bench/commit/4337654da62d638a1028c0278ec6614b42d12b04))
+* **display:** launcher lifecycle, quiet build steps and Make display wiring ([7aa749a](https://github.com/SolverForge/solverforge-bench/commit/7aa749a45728b806b573897cd725b6b26dd5e152))
+* **harness:** mode-based solver-output default and display teardown guard ([04f9d62](https://github.com/SolverForge/solverforge-bench/commit/04f9d62d8fc9ebbbbe10aec5a39dfa0615f501ed))
+* **presentation:** benchmark-tagged event routing, renderer liveness anchors and robust journal reads ([439c247](https://github.com/SolverForge/solverforge-bench/commit/439c2473dccefb0c6286b7ac5f38336f38ad9c7c))
+* **presentation:** classify statuses before run_error and report failures and variants accurately ([9419671](https://github.com/SolverForge/solverforge-bench/commit/9419671f7bc2a92dbd478a1ad23ea911eadb3585))
+* **presentation:** distinguish worker wall time, tolerance and watchdog kills ([7bda327](https://github.com/SolverForge/solverforge-bench/commit/7bda3270c6a17cdb323b099562a458d54bb51a91))
+
+
+### Tests
+
+* **presentation:** fixture scenarios, PTY lifecycle test and verification gate ([93d1387](https://github.com/SolverForge/solverforge-bench/commit/93d1387e02f968b3fed5498ba471dec8f98d2a5c))
+
+
+### Documentation
+
+* distinguish nightly scale defaults ([9afb6a3](https://github.com/SolverForge/solverforge-bench/commit/9afb6a3e868cd31c8dbfc7b7371323892a8bcd4a)), references [#295](https://github.com/SolverForge/solverforge-bench/issues/295)
+* document the terminal presentation surface across the documentation map ([75fbf4f](https://github.com/SolverForge/solverforge-bench/commit/75fbf4f1dbda8f3efdc5f548910eb9caae383e80))
+* reconcile terminal presentation documentation with shipped behavior ([b03d014](https://github.com/SolverForge/solverforge-bench/commit/b03d014374d761d37bb56d94f78188c7ddaf451d))
+
+
 ## [0.1.12](https://github.com/SolverForge/solverforge-bench/compare/v0.1.11...v0.1.12) (2026-12-18)
 
 
