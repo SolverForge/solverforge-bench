@@ -40,6 +40,7 @@ DISPLAY_LAUNCHER := $(DISPLAY_CTL) $(BENCH_DISPLAY_FLAG)
 # $(BUILD_LOG_DIR) and prints one ok/fail line per step.
 V ?= 0
 BUILD_LOG_DIR ?= logs/build
+PRESENTATION_OUT ?= build/presentation
 GUARDRAIL_ARGS ?=
 SOLVERFORGE_PY_GUARDRAIL_ARGS ?=
 SOLVERFORGE_PY_GUARDRAIL_OUTPUT_DIR ?= build/solverforge-py-guardrails
@@ -144,7 +145,7 @@ MAVEN_ENV := JAVA_HOME="$(JAVA_HOME_FOR_MAVEN)" PATH="$(JAVA_HOME_FOR_MAVEN)/bin
 	bench-delivery-scale bench-delivery-scale-db bench-delivery-scale-quick bench-delivery-scale-quick-db \
 	bench-nightly-db bench-nightly-manual \
 	reaudit-legacy-publication \
-	verify-benchmark-contracts verify-reference-catalogs refresh-reference-sources load-reference-catalogs verify-fair-start verify-fair-start-rows verify-solverforge-config-parity verify-stock-solverforge-guardrails \
+	verify-benchmark-contracts verify-benchmark-presentation verify-reference-catalogs refresh-reference-sources load-reference-catalogs verify-fair-start verify-fair-start-rows verify-solverforge-config-parity verify-stock-solverforge-guardrails \
 	verify-solverforge-py-guardrail-contract verify-solverforge-py-smoke verify-solverforge-py-comparison verify-solverforge-py-release \
 	validate-cvrp validate-employee-scheduling validate-employee-model-parity validate-job-shop-scheduling \
 	validate-hospital-scale validate-hospital-scale-model-parity \
@@ -221,6 +222,7 @@ help: banner
 	@$(call help_item,thread-study-report,Regenerate the thread-study report)
 	@$(call help_section,Verification gates)
 	@$(call help_item,verify-benchmark-contracts,Harness contract tests)
+	@$(call help_item,verify-benchmark-presentation,Render the presentation fixtures and check them)
 	@$(call help_item,verify-fair-start,Static fair-start check)
 	@$(call help_item,verify-fair-start-rows RUN_ID=<uuid>,Fair-start check on persisted rows)
 	@$(call help_item,verify-solverforge-config-parity,Native/Python config parity)
@@ -261,6 +263,11 @@ verify-benchmark-contracts: banner venv
 	PYTHONPATH=$(BENCH_PYTHONPATH) "$(PYTHON)" scripts/test_benchmark_contracts.py
 	PYTHONPATH=$(BENCH_PYTHONPATH) "$(PYTHON)" scripts/test_thread_study.py
 	PYTHONPATH=$(BENCH_PYTHONPATH) "$(PYTHON)" scripts/test_solver_output_contracts.py
+	PYTHONPATH=$(BENCH_PYTHONPATH) "$(PYTHON)" scripts/test_presentation_formatting.py
+	PYTHONPATH=$(BENCH_PYTHONPATH) "$(PYTHON)" scripts/test_presentation_metrics.py
+	PYTHONPATH=$(BENCH_PYTHONPATH) "$(PYTHON)" scripts/test_presentation_summary.py
+	PYTHONPATH=$(BENCH_PYTHONPATH) "$(PYTHON)" scripts/test_presentation_dashboard.py
+	PYTHONPATH=$(BENCH_PYTHONPATH) "$(PYTHON)" scripts/test_presentation_pty.py
 	PYTHONPATH=scripts "$(PYTHON)" scripts/test_verify_stock_solverforge_guardrails.py
 	PYTHONPATH=. "$(PYTHON)" scripts/test_reaudit_legacy_publication.py
 	PYTHONPATH=src "$(PYTHON)" scripts/test_git_provenance.py
@@ -268,6 +275,11 @@ verify-benchmark-contracts: banner venv
 	PYTHONPATH=$(BENCH_PYTHONPATH) "$(PYTHON)" scripts/test_reference_catalogs_contract.py
 	PYTHONPATH=$(BENCH_PYTHONPATH) "$(PYTHON)" scripts/test_warehouse_references.py
 	PYTHONPATH=$(BENCH_PYTHONPATH) "$(PYTHON)" scripts/test_warehouse_pins.py
+
+# Visual verification of the terminal presentation: deterministic fixture
+# scenarios rendered at every supported width; no solver runs, no warehouse.
+verify-benchmark-presentation: banner venv
+	PYTHONPATH=$(BENCH_PYTHONPATH) "$(PYTHON)" scripts/render_presentation_fixtures.py --check --out $(PRESENTATION_OUT)
 
 verify-reference-catalogs: banner venv
 	$(call status,Verifying reference catalogs reproduce from their pinned sources)

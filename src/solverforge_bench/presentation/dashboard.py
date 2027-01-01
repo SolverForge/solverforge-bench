@@ -222,6 +222,8 @@ def _comparison_table(suite: SuiteState) -> RenderableType | None:
             budget_frac = float(wall) / budget if wall is not None and budget else None
             if row.get("watchdog_killed"):
                 status_text = Text("✗ Watchdog", style="failure")
+            elif row.get("wall_time_over_limit"):
+                status_text.append(" (late)", style="warning")
             table.add_row(
                 solver_text,
                 status_text,
@@ -343,11 +345,18 @@ def _suite_card(suite: SuiteState, width: int) -> RenderableType:
     title.append(
         f"  ·  CPU {safe_text(suite.cpus) if suite.cpus else MISSING}", style="muted"
     )
+    status = suite.status
+    if status == "failed":
+        title.append("  ·  failed", style="failure")
+    elif status == "completed":
+        title.append("  ·  complete", style="success")
+    elif status == "interrupted":
+        title.append("  ·  interrupted", style="warning")
     return Panel(
         Group(*body),
         title=title,
         subtitle=Text(f"{counts['recorded']}/{counts['expected']}", style="muted"),
-        border_style="active",
+        border_style="failure" if status == "failed" else "active",
         expand=True,
     )
 
