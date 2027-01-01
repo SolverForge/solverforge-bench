@@ -263,6 +263,9 @@ def main(
         try:
             session.close(status=status, machine_lines=lines)
         except Exception as exc:
+            if session.renders:
+                for line in lines:
+                    print(line)
             if not display.warned:
                 display.warned = True
                 print(

@@ -24,7 +24,6 @@ from solverforge_bench.presentation.transport import (  # noqa: E402
     EventPublisher,
     Journal,
     create_journal,
-    write_journal_header,
 )
 
 SOLVERS = [
@@ -73,11 +72,8 @@ def main() -> int:
         renderer = None
     else:
         journal = create_journal()
-        # Liveness anchor: if the preview dies mid-replay, the renderer still
-        # finalizes instead of waiting forever.
-        write_journal_header(journal, producer_pid=os.getpid())
         renderer = subprocess.Popen(
-            renderer_argv(journal),
+            renderer_argv(journal, producer_pid=os.getpid()),
             cwd=str(REPO_ROOT),
         )
     publisher = EventPublisher(journal, benchmark="cvrp")
@@ -149,7 +145,7 @@ def main() -> int:
                     "instance": instance,
                     "solver": solver,
                     "time_limit_seconds": budget,
-                    "watchdog_seconds": round(budget * 1.25, 1),
+                    "watchdog_seconds": max(budget * 1.25, budget + 5),
                     "start_monotonic": time.monotonic(),
                 }
             )
@@ -206,6 +202,9 @@ def main() -> int:
             time.sleep(0.1)
         if renderer.poll() is None:
             renderer.terminate()
+            renderer.wait()
+            return 1
+        if renderer.returncode:
             return 1
     print(
         "preview finished — synthetic fixture data only; "

@@ -663,7 +663,7 @@ Build steps run quietly by default: each tool's output is captured under
 `logs/build/<step>.log`, the console shows one `ok`/`fail` line per step, and a
 failure prints the last 25 log lines plus the full path. `V=1` streams raw
 output. The nightly target starts one renderer for all five suites across both
-waves (`start-renderer` / `stop-renderer` subcommands) and leaves the wave
+waves (one launcher around the nightly shell) and leaves the wave
 structure, pinning, and exit-status behavior untouched.
 
 Raw solver output: per-solver stdout/stderr files are still written by default

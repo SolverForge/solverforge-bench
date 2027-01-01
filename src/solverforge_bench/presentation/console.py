@@ -78,8 +78,11 @@ class DisplaySession:
         self.reporter: PlainReporter | None = None
         self.publisher: EventPublisher | None = None
         if mode == "live" and journal is not None:
-            self.publisher = EventPublisher(journal, benchmark=benchmark)
-        elif mode in {"plain", "live"}:
+            try:
+                self.publisher = EventPublisher(journal, benchmark=benchmark)
+            except OSError:
+                self.mode = "plain"
+        if self.publisher is None and mode in {"plain", "live"}:
             # live without a renderer session degrades to plain, event-driven
             # output: never a refreshing thread inside the pinned producer.
             self.mode = "plain" if mode == "live" else mode

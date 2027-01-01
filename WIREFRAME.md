@@ -132,7 +132,7 @@ Every module in `src/solverforge_bench/` and its single ownership:
 | `thread_study_report.py` | Renders thread-study result CSVs as the markdown 1-vs-N thread report |
 | `test_thread_study.py` | Thread-study variant registry and report tests, run by `make verify-benchmark-contracts` |
 | `test_solver_output_contracts.py` | Test suite for SolverForge output-completeness classification |
-| `run_benchmark_display.py` | Display launcher behind Make bench targets: `start-renderer`, `stop-renderer`, and `-- CMD` live-session wiring; never pinned, propagates the command's exit status |
+| `run_benchmark_display.py` | Display launcher behind Make bench targets: `-- CMD` live-session wiring; never pinned, propagates the command's exit status |
 | `render_presentation_fixtures.py` | Renders the 16 deterministic presentation fixture scenarios at 160/120/100/80/60 columns and checks markers plus cell-width fit; `--check` mode backs `make verify-benchmark-presentation` |
 | `test_presentation_formatting.py` | Formatting and display-mode resolution tests |
 | `test_presentation_metrics.py` | Outcome classification, eligibility, budget stats, head-to-head, and run-state tests |
@@ -213,7 +213,7 @@ Every module in `src/solverforge_bench/` and its single ownership:
    daemon.
 3. The renderer refreshes the dashboard from its own clock against the
    attempt-start monotonic timestamps in the events (about four frames per
-   second), finalizes on the `producer_exit` sentinel or producer-pid death,
+   second), waits for the launcher to close both waves (or exit),
    reconciles the final summary from the complete journal, prints the
    producer's machine-tail lines verbatim, and removes the journal directory
    on clean exit. A producer crash yields an explicit "ended without a terminal

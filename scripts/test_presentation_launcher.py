@@ -10,12 +10,14 @@ no solver runs.
 
 from __future__ import annotations
 
-import io
+import pty
+import tempfile
 import os
 import subprocess
 import sys
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -124,25 +126,59 @@ class ZombieWaitTests(unittest.TestCase):
         self.assertIsNotNone(process.poll())
 
 
-class StartRendererResolutionTests(unittest.TestCase):
-    def test_stderr_pipe_resolves_verbose_even_with_tty_like_env(self) -> None:
-        # start-renderer runs under command substitution: stdout AND stderr
-        # probes must agree with what the terminal actually is. A piped
-        # stderr resolves away from live so no renderer is started.
-        saved = sys.stderr
-        try:
-            sys.stderr = io.StringIO()
-            import io as _io
+class SessionTests(unittest.TestCase):
+    def test_non_tty_does_not_create_session(self) -> None:
+        with unittest.mock.patch.object(launcher, "create_journal") as create:
+            with unittest.mock.patch.object(sys, "stderr", None):
+                self.assertEqual(launcher.run_with_display("live", ["true"]), 0)
+            create.assert_not_called()
 
-            saved_stdout = sys.stdout
-            sys.stdout = _io.StringIO()
+    def test_two_waves_and_early_exit(self) -> None:
+        producer = """
+import os, sys
+from solverforge_bench.presentation.console import journal_from_env
+from solverforge_bench.presentation.transport import EventPublisher
+p = EventPublisher(journal_from_env(), benchmark=sys.argv[1])
+p.close(status=0, machine_lines=[sys.argv[1]])
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, XDG_RUNTIME_DIR=tmp, TERM="xterm", PYTHONPATH="src")
+            env.pop("NO_COLOR", None)
+            env.pop("BENCH_DISPLAY_JOURNAL", None)
+            master, slave = pty.openpty()
             try:
-                code = launcher.start_renderer("live")
+                for script in (
+                    '"$1" -c "$2" first && sleep .65 && "$1" -c "$2" second; exit 7',
+                    "exit 7",
+                ):
+                    result = subprocess.run(
+                        [
+                            sys.executable,
+                            launcher.__file__,
+                            "--display",
+                            "live",
+                            "--",
+                            "/bin/sh",
+                            "-c",
+                            script,
+                            "sh",
+                            sys.executable,
+                            producer,
+                        ],
+                        stdout=slave,
+                        stderr=slave,
+                        env=env,
+                        timeout=5,
+                    )
+                    self.assertEqual(result.returncode, 7)
+                    self.assertEqual(list(Path(tmp).iterdir()), [])
+                import select
+
+                self.assertTrue(select.select([master], [], [], 1)[0])
+                self.assertIn(b"first\r\nsecond\r\n", os.read(master, 4096))
             finally:
-                sys.stdout = saved_stdout
-            self.assertEqual(code, 0)  # prints nothing, starts nothing
-        finally:
-            sys.stderr = saved
+                os.close(master)
+                os.close(slave)
 
 
 class JournalHeaderAnchorTests(unittest.TestCase):

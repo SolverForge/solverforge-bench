@@ -166,7 +166,11 @@ class ResolveSessionModeTests(unittest.TestCase):
 
 class RendererArgvTests(unittest.TestCase):
     def test_renderer_argv_targets_module(self) -> None:
-        argv = renderer_argv(create_journal(), producer_pid=42)
+        from solverforge_bench.presentation.transport import cleanup_journal
+
+        journal = create_journal()
+        self.addCleanup(cleanup_journal, journal)
+        argv = renderer_argv(journal, producer_pid=42)
         self.assertIn("-m", argv)
         self.assertIn("solverforge_bench.presentation", argv)
         self.assertIn("42", argv)

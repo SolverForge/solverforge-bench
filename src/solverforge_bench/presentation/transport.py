@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
+import re
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,7 +31,7 @@ def create_journal() -> Journal:
 
     base = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
     directory = base / f"solverforge-bench-display-{os.getpid()}-{os.urandom(3).hex()}"
-    directory.mkdir(mode=0o700, parents=False, exist_ok=True)
+    directory.mkdir(mode=0o700, parents=False, exist_ok=False)
     os.chmod(directory, 0o700)
     return Journal(directory=directory, path=directory / "events.jsonl")
 
@@ -123,21 +123,40 @@ class JournalReader:
             if not stripped:
                 continue
             try:
-                events.append(json.loads(stripped.decode("utf-8", errors="replace")))
-            except json.JSONDecodeError:
+                event = json.loads(stripped)
+                if isinstance(event, dict):
+                    events.append(event)
+                else:
+                    self.parse_errors += 1
+            except (UnicodeDecodeError, json.JSONDecodeError):
                 self.parse_errors += 1
         return events
 
     def read_all(self) -> list[dict[str, Any]]:
         self._offset = 0
         self.parse_errors = 0
-        return self.poll()
+        events = self.poll()
+        if self.path.exists() and self.path.stat().st_size != self._offset:
+            self.parse_errors += 1
+        return events
 
 
 def cleanup_journal(journal: "Journal") -> None:
     """Remove the private journal directory (renderer-side, clean exit only)."""
 
-    shutil.rmtree(journal.directory, ignore_errors=True)
+    if (
+        journal.path != journal.directory / "events.jsonl"
+        or not re.fullmatch(
+            r"solverforge-bench-display-[0-9]+-[0-9a-f]{6}", journal.directory.name
+        )
+        or journal.directory.is_symlink()
+    ):
+        return
+    try:
+        journal.path.unlink(missing_ok=True)
+        journal.directory.rmdir()
+    except OSError:
+        pass
 
 
 def write_journal_header(journal: "Journal", *, producer_pid: int) -> None:

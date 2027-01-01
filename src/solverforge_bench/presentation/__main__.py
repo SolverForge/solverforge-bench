@@ -25,7 +25,6 @@ from solverforge_bench.presentation.dashboard import (
 )
 from solverforge_bench.presentation.state import RunState
 from solverforge_bench.presentation.summary import (
-    render_machine_tail,
     render_run_summary,
 )
 from solverforge_bench.presentation.theme import build_theme
@@ -36,7 +35,6 @@ from solverforge_bench.presentation.transport import (
 )
 
 POLL_SECONDS = 0.25
-STALL_SECONDS = 5.0
 
 
 def _pid_alive(pid: int | None) -> bool:
@@ -71,45 +69,35 @@ def run_renderer(argv: list[str] | None = None) -> int:
     reader = JournalReader(journal_file)
     live_state = RunState()
     final_state = RunState()
-    producer_pid: int | None = args.producer_pid
-    anchor_pid: int | None = None
-    exit_events: list[dict] = []
-    last_event_monotonic = time.monotonic()
-
     console = Console(highlight=False, emoji=False, theme=build_theme())
-
-    def anchor_dead_quiet() -> bool:
-        if anchor_pid is None:
-            return False
-        if _pid_alive(anchor_pid):
-            return False
-        return (time.monotonic() - last_event_monotonic) > STALL_SECONDS
-
-    with Live(
-        _waiting_frame(),
-        console=console,
-        refresh_per_second=4,
-        transient=True,
-        screen=False,
-    ) as live:
-        while not (live_state.producers_all_exited() or anchor_dead_quiet()):
+    live = Live(_waiting_frame(), console=console, auto_refresh=False, transient=True)
+    started = False
+    try:
+        while True:
             events = reader.poll()
-            if events:
-                last_event_monotonic = time.monotonic()
             for event in events:
-                kind = event.get("type")
-                if kind == "journal_header":
-                    header_pid = event.get("producer_pid")
-                    if producer_pid is None and isinstance(header_pid, int):
-                        producer_pid = header_pid
-                    if event.get("anchor") and isinstance(header_pid, int):
-                        anchor_pid = header_pid
-                if kind == "producer_exit":
-                    exit_events.append(dict(event))
                 live_state.apply(event)
-            set_render_hints(width=console.width, height=console.size[1])
-            live.update(render_dashboard(live_state))
+            if any(event.get("type") == "session_end" for event in events):
+                break
+            if live_state.anchor_pids:
+                if not any(map(_pid_alive, live_state.anchor_pids)):
+                    break
+            elif live_state.producers_all_exited() or not _pid_alive(args.producer_pid):
+                break
+            elif live_state.producer_pids and not any(
+                map(_pid_alive, live_state.producer_pids - live_state.exited_pids)
+            ):
+                break
+            if live_state.suites:
+                set_render_hints(width=console.width, height=console.size[1])
+                if not started:
+                    live.start()
+                    started = True
+                live.update(render_dashboard(live_state), refresh=True)
             time.sleep(POLL_SECONDS)
+    finally:
+        if started:
+            live.stop()
 
     # Reconcile the final summary from the complete journal, never from
     # whatever fragments arrived live.
@@ -117,18 +105,17 @@ def run_renderer(argv: list[str] | None = None) -> int:
     incomplete = reader.parse_errors > 0
     for event in final_events:
         final_state.apply(event)
-    console.print()
-    for part in render_run_summary(final_state, incomplete_stream=incomplete):
-        console.print(part)
-    printed_tail = False
-    for exit_event in exit_events or [
-        event for event in final_events if event.get("type") == "producer_exit"
-    ]:
-        machine_lines = exit_event.get("machine_lines") or []
-        if machine_lines:
-            console.print(render_machine_tail([str(line) for line in machine_lines]))
-            printed_tail = True
-    if not exit_events and not printed_tail:
+    incomplete |= any(e.get("type") == "event_dropped" for e in final_events)
+    if final_state.producer_pids or final_state.suites or incomplete:
+        incomplete |= not final_state.producers_all_exited()
+        console.print()
+        for part in render_run_summary(final_state, incomplete_stream=incomplete):
+            console.print(part)
+        for event in final_events:
+            if event.get("type") == "producer_exit":
+                for line in event.get("machine_lines", []):
+                    print(line)
+    if final_state.producer_pids - final_state.exited_pids:
         console.print(
             "[bold #FBBF24]▲[/] benchmark producer ended without a terminal "
             "event; this summary reflects the journal."

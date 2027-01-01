@@ -1,18 +1,6 @@
 #!/usr/bin/env python3.14
 """Display launcher for Make-driven benchmark runs.
 
-Subcommands:
-
-``start-renderer``
-    Start a renderer process for a live session and print the journal path to
-    stdout. Prints nothing (exit 0) when the display mode is not live, so
-    recipes can branch on the output. Terminal capability is judged from
-    stderr, because this subcommand's stdout is a command-substitution pipe
-    inside recipes.
-
-``stop-renderer --journal PATH``
-    Wait for the renderer of that journal to finalize; kill it if it hangs.
-
 ``-- CMD [ARGS...]``
     Run CMD; when the display mode is live, start a renderer first, write the
     journal header (anchoring renderer liveness on this launcher), and hand
@@ -45,99 +33,12 @@ from solverforge_bench.presentation.console import (  # noqa: E402
     resolve_session_mode,
 )
 from solverforge_bench.presentation.transport import (  # noqa: E402
-    Journal,
+    cleanup_journal,
     create_journal,
     write_journal_header,
 )
 
-RENDERER_STOP_SECONDS = 120.0
-RENDERER_PID_FILE = "renderer.pid"
-
-
-def _start_renderer_process(journal: Journal, *, to_tty: bool) -> subprocess.Popen:
-    argv = renderer_argv(journal)
-    argv.append("--cleanup")
-    stdout = stderr = None
-    if to_tty:
-        # Under command substitution the launcher's stdout is a pipe; the
-        # renderer must draw on the terminal, not into the captured pipe.
-        try:
-            tty = os.open("/dev/tty", os.O_WRONLY)
-            stdout = tty
-            stderr = tty
-        except OSError:
-            pass
-    return subprocess.Popen(argv, stdout=stdout, stderr=stderr)
-
-
-def _resolve_for_renderer(display_arg: str | None) -> str:
-    """Resolve the display mode from the terminal, not from stdout.
-
-    ``start-renderer`` runs inside ``$(...)`` in Make recipes, so its stdout
-    is a pipe and would always resolve to verbose; stderr is still the
-    terminal in that context.
-    """
-
-    stderr_tty = bool(getattr(sys.stderr, "isatty", lambda: False)())
-    return resolve_session_mode(
-        display_arg,
-        None,
-        stdout=stderr_tty,
-        stderr=stderr_tty,
-    )
-
-
-def start_renderer(display_arg: str | None) -> int:
-    mode = _resolve_for_renderer(display_arg)
-    if mode != "live":
-        return 0
-    journal = create_journal()
-    write_journal_header(journal, producer_pid=os.getppid())
-    process = _start_renderer_process(journal, to_tty=True)
-    time.sleep(0.3)
-    if process.poll() is not None:
-        print(
-            f"renderer failed to start (exit {process.returncode})",
-            file=sys.stderr,
-        )
-        return 1
-    (journal.directory / RENDERER_PID_FILE).write_text(
-        str(process.pid), encoding="utf-8"
-    )
-    print(journal.path)
-    return 0
-
-
-def stop_renderer(journal_path: str) -> int:
-    journal_file = Path(journal_path)
-    pid_file = journal_file.parent / RENDERER_PID_FILE
-    if not pid_file.exists():
-        return 0
-    try:
-        pid = int(pid_file.read_text(encoding="utf-8").strip())
-    except ValueError:
-        return 0
-    # The renderer is not this process's child (kill(pid, 0) cannot detect a
-    # zombie here), so pid probing is correct for this path.
-    deadline = time.monotonic() + RENDERER_STOP_SECONDS
-    while time.monotonic() < deadline:
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
-            return 0
-        except PermissionError:
-            break
-        time.sleep(0.1)
-    try:
-        os.kill(pid, signal.SIGTERM)
-    except ProcessLookupError:
-        return 0
-    time.sleep(5.0)
-    try:
-        os.kill(pid, signal.SIGKILL)
-    except ProcessLookupError:
-        pass
-    return 0
+RENDERER_STOP_SECONDS = 5.0
 
 
 def _wait_popen_exit(process: subprocess.Popen, timeout: float) -> bool:
@@ -158,25 +59,50 @@ def _exit_code(returncode: int) -> int:
 
 
 def run_with_display(display_arg: str | None, command: list[str]) -> int:
-    mode = resolve_session_mode(display_arg)
-    if mode != "live":
-        return _exit_code(_run_child(command))
-    journal = create_journal()
-    # Header anchors renderer liveness on this launcher: if the launcher dies
-    # without a producer_exit sentinel, the renderer still finalizes.
-    write_journal_header(journal, producer_pid=os.getpid())
-    renderer = _start_renderer_process(journal, to_tty=False)
     env = dict(os.environ)
+    if display_arg:
+        env["BENCH_DISPLAY"] = display_arg
+    if env.get("BENCH_DISPLAY_JOURNAL") or resolve_session_mode(display_arg) != "live":
+        return _exit_code(_run_child(command, env))
+    journal = None
+    try:
+        journal = create_journal()
+        write_journal_header(journal, producer_pid=os.getpid())
+        renderer = subprocess.Popen(
+            renderer_argv(journal), env={**env, "PYTHONPATH": str(REPO_ROOT)}
+        )
+    except OSError:
+        if journal:
+            cleanup_journal(journal)
+        print("warning: live display unavailable", file=sys.stderr)
+        return _exit_code(_run_child(command, env))
     env["BENCH_DISPLAY_JOURNAL"] = str(journal.path)
-    returncode = _run_child(command, env=env)
-    exited = _wait_popen_exit(renderer, RENDERER_STOP_SECONDS)
-    if not exited:
+    try:
+        return _exit_code(_run_child(command, env))
+    finally:
+        # Only the outer owner knows when both nightly waves have returned.
         try:
+            with journal.path.open("a", encoding="utf-8") as handle:
+                print('{"type":"session_end"}', file=handle)
+        except OSError:
+            pass
+        if not _wait_popen_exit(renderer, RENDERER_STOP_SECONDS):
             renderer.terminate()
-            renderer.wait(timeout=5.0)
-        except subprocess.TimeoutExpired:
-            renderer.kill()
-    return _exit_code(returncode)
+            try:
+                renderer.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                renderer.kill()
+                renderer.wait()
+        if renderer.returncode:
+            from solverforge_bench.presentation.transport import JournalReader
+
+            try:
+                for event in JournalReader(journal.path).read_all():
+                    for line in event.get("machine_lines", []):
+                        print(line)
+            except OSError:
+                pass
+        cleanup_journal(journal)
 
 
 def _run_child(command: list[str], env: dict[str, str] | None = None) -> int:
@@ -208,30 +134,12 @@ def _run_child(command: list[str], env: dict[str, str] | None = None) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv and argv[0] == "start-renderer":
-        return start_renderer(_pop_display(argv[1:])[1])
-    if argv and argv[0] == "stop-renderer":
-        journal = None
-        rest = argv[1:]
-        while rest:
-            value = rest.pop(0)
-            if value == "--journal":
-                journal = rest.pop(0)
-        if not journal:
-            print("stop-renderer requires --journal PATH", file=sys.stderr)
-            return 2
-        return stop_renderer(journal)
     display, rest = _pop_display(argv)
     if rest and rest[0] == "--":
         rest = rest[1:]
     if not rest:
         print(
             "usage: run_benchmark_display.py [--display MODE] -- CMD [ARGS...]",
-            file=sys.stderr,
-        )
-        print("       run_benchmark_display.py start-renderer", file=sys.stderr)
-        print(
-            "       run_benchmark_display.py stop-renderer --journal PATH",
             file=sys.stderr,
         )
         return 2
