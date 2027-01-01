@@ -568,6 +568,7 @@ Shared CLI options include:
 --log-level LEVEL
 --log-dir PATH
 --log-file PATH
+--display auto|live|plain|verbose|quiet
 --show-solver-output | --no-show-solver-output
 --capture-solver-output | --no-capture-solver-output
 ```
@@ -607,6 +608,71 @@ The watchdog exists only for runaway containment. By default it is
 invocations lose the returned solution because the child process was forcibly
 terminated.
 
+## Terminal Presentation
+
+Benchmark runs have a terminal presentation layer in
+`src/solverforge_bench/presentation/`. It is a consumer of benchmark state, not
+an owner of any benchmark policy: the runner projects typed events, the
+presentation renders them. Selection:
+
+| Mode | Console behavior |
+| --- | --- |
+| `auto` (default) | Live dashboard on an interactive terminal; machine output when redirected |
+| `live` | Live dashboard; falls back to `verbose` when redirected, `plain` on dumb terminals or under `NO_COLOR` |
+| `plain` | Append-only colored lines plus the final summary; no cursor control, safe beside raw solver output |
+| `verbose` | Today's machine behavior: production log stream plus machine-tail lines |
+| `quiet` | Fatal diagnostics and the machine-tail lines only |
+
+Precedence is `--display`, then `BENCH_DISPLAY` (Make level), then a TOML
+`display` root key, then the defaults above. Redirected and cron runs keep the
+exact machine-readable behavior, including the final
+`<csv>` / `log_path=` / `postgres_run_id=` lines on stdout.
+
+The live dashboard shows overall matrix progress, the active solver with its
+budget clock, the credit boundary (`1.1 x budget`) and watchdog deadline, the
+current instance comparison with the best eligible cost marked, recent results,
+and — at the end — a permanent report: per-budget standings, a SolverForge
+head-to-head on shared instances, attention lines for no-solution, error,
+watchdog and invalid outcomes, and artifact paths. All statistics are computed
+from recorded rows only; pending attempts never count as losses, and no
+credit/ranking policy is re-implemented in the terminal.
+
+Architecture: the runner never renders. A separate renderer process
+(`python -m solverforge_bench.presentation --journal ...`) owns the terminal in
+`live` mode and polls a run-scoped journal file under a private 0700 directory;
+producers append events and never block, so a crashed renderer cannot affect a
+benchmark. The renderer reconciles the final summary from the complete journal,
+prints the producer's machine-tail lines verbatim, and removes the journal on
+clean exit. Make benchmarks start the renderer through
+`scripts/run_benchmark_display.py` outside the pinned `taskset` wrapper, so
+dashboard refreshes never compete with a solver for its core. Direct harness
+invocations on a terminal degrade to `plain` output instead of animating inside
+the pinned benchmark process.
+
+Make integration:
+
+```sh
+make bench-cvrp-quick                     # live dashboard on a terminal
+make bench-cvrp-quick BENCH_DISPLAY=plain # append-only output
+BENCH_DISPLAY=verbose make bench-cvrp-quick   # machine output
+make bench-cvrp-quick V=1                 # raw build output instead of steps
+make verify-benchmark-presentation        # render all fixture states and check
+```
+
+Build steps run quietly by default: each tool's output is captured under
+`logs/build/<step>.log`, the console shows one `ok`/`fail` line per step, and a
+failure prints the last 25 log lines plus the full path. `V=1` streams raw
+output. The nightly target starts one renderer for all five suites across both
+waves (`start-renderer` / `stop-renderer` subcommands) and leaves the wave
+structure, pinning, and exit-status behavior untouched.
+
+Raw solver output: per-solver stdout/stderr files are still written by default
+(`--capture-solver-output`, on). Console mirroring (`--show-solver-output`)
+defaults off in interactive modes because raw solver streams cannot share the
+terminal with the dashboard; the example TOMLs set
+`show_solver_output = false`, and an explicit flag or TOML value always wins
+over the mode default.
+
 ## Logging
 
 Every benchmark run writes a run log and, by default, per-solver stdout/stderr
@@ -624,9 +690,12 @@ is provided, the run log uses that exact file and solver captures are written
 under `PATH`'s parent in a `<log_stem>_<benchmark>_<run_stamp>/solvers/`
 directory.
 
-Solver output is mirrored to the benchmark console and persisted to files. Use
-`--no-show-solver-output` to keep the console quieter while still capturing
-files, or `--no-capture-solver-output` to disable per-solver output files.
+Solver output is persisted to files and, in machine modes (`verbose`, and any
+redirected run), mirrored to the benchmark console. In interactive modes
+(`live`, `plain`, `quiet`) the default is files-only, so the terminal belongs
+to the presentation layer; pass `--show-solver-output` or set
+`[logging] show_solver_output = true` to mirror the raw streams. Use
+`--no-capture-solver-output` to disable per-solver output files.
 Solver exceptions are caught per solver/case/time-limit and become result rows
 with `run_error`; full tracebacks are kept in the stderr/run logs. Fatal output
 integrity errors, such as CSV or PostgreSQL write failures, still fail the run.
@@ -665,7 +734,7 @@ url = "postgresql://postgres@localhost/solverforge_bench"
 
 [logging]
 level = "INFO"
-show_solver_output = true
+show_solver_output = false
 capture_solver_output = true
 
 [benchmarks.cvrp]

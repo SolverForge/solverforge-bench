@@ -20,6 +20,12 @@
   watchdog containment, result rows, CSV writing, production logging, solver
   stdout/stderr capture, and optional PostgreSQL persistence belong here, not
   in problem-specific scripts.
+- `src/solverforge_bench/presentation/` contains the terminal presentation
+  layer. Display modes, theme, formatting, typed events, run state, result
+  classification, per-suite presentation metadata, the live dashboard, the
+  plain reporter, permanent summary reports, and the run-scoped journal
+  transport belong there. It is a consumer of benchmark state; adapters and
+  problem scripts never render.
 - `migrations/` contains SQLx-compatible PostgreSQL migrations for benchmark
   warehouse tables and display views.
 - `benchmark.example.toml` documents the current TOML configuration surface for
@@ -213,7 +219,10 @@ adapter errors.
 
 For CI or documentation contract changes, also verify Python syntax with
 `python -m compileall -q src list-variable/cvrp/src scalar-variable/employee-scheduling/src scalar-variable/job-shop-scheduling/src huge-scale/hospital-scale/src huge-scale/delivery-scale/src scripts`,
-run `make verify-benchmark-contracts`, run `make verify-fair-start`, run
+run `make verify-benchmark-contracts` (which includes the presentation unit
+suites), run `make verify-benchmark-presentation` for any change to
+`src/solverforge_bench/presentation/` or `scripts/render_presentation_fixtures.py`,
+run `make verify-fair-start`, run
 `make verify-solverforge-config-parity`, and parse `benchmark*.toml` with
 `tomllib` or an equivalent TOML parser.
 
@@ -247,6 +256,23 @@ configuration policy, logging policy, solver-output capture policy, or
 PostgreSQL persistence policy. The nominal benchmark budget is not a hard kill
 deadline; preserve late returned solutions and record overshoot. Only the
 separate watchdog may terminate runaway processes.
+Terminal presentation is shared-framework policy. When changing
+`src/solverforge_bench/presentation/`, the runner event emission, the Make
+display wiring, or `scripts/run_benchmark_display.py`: the presentation layer
+consumes recorded state and never owns orchestration, timing, watchdog, CSV,
+TOML, solver-output capture, or persistence policy. Never render inside the
+pinned benchmark process (the renderer is a separate unpinned process fed by a
+run-scoped journal; direct harness runs degrade to the plain reporter), never
+derive presentation state by parsing production logs or solver output, never
+re-implement `wall-110-v1` credit or site ranking in the terminal, never let a
+renderer failure change a benchmark outcome or its exit status, and keep
+redirected/cron output byte-compatible with the machine contract
+(`<csv>`, `log_path=`, `postgres_run_id=` lines). Statistics come from
+`presentation/metrics.py` over recorded rows only: pending attempts never
+count as losses, huge-scale suites carry no reference value, and
+`solverforge` and `solverforge-py` stay separate. Verify with
+`make verify-benchmark-contracts` and `make verify-benchmark-presentation`.
+
 Keep public ranking eligibility separate from containment. Under `wall-110-v1`
 the site credits only workers finishing within 110% of the requested budget
 (inclusive) without a watchdog kill. Preserve late evidence and denominators.

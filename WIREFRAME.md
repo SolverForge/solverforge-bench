@@ -53,7 +53,9 @@ Every tracked file at the repository root and its role:
   metadata, ETL, fair-start witnesses, SolverForge configuration parsing and
   failure classification, and optional PostgreSQL writes. Orchestration,
   timing, watchdog, CSV, TOML, logging, output-capture, and persistence policy
-  live only here.
+  live only here. The `presentation/` subpackage owns the terminal
+  presentation surface (see Terminal Presentation Flow); it is a consumer of
+  benchmark state and owns no benchmark policy.
 - `scripts/` holds the unified harness entrypoint, guardrail wrappers, and
   contract-test suites (see Scripts Map). Scripts bootstrap through
   `scripts/_venv_bootstrap.py` when they require the repository virtualenv.
@@ -108,6 +110,7 @@ Every module in `src/solverforge_bench/` and its single ownership:
 | `postgres.py` | Optional PostgreSQL run/result persistence, git state capture, command redaction on write |
 | `redaction.py` | Redacts database URL values from command arguments before reporting or persistence |
 | `logging.py` | Production logging policy and solver stdout/stderr capture |
+| `presentation/` | Terminal presentation: `display.py` (mode resolution), `theme.py`, `formatting.py`, `events.py` (typed projections), `state.py` (event-derived run state), `metrics.py` (pure classification and descriptive comparisons), `suites.py` (per-suite titles/objectives/columns), `summary.py` (final reports), `plain.py` (append-only reporter), `dashboard.py` (live frames), `transport.py` (run-scoped journal), `console.py` (session selection), `__main__.py` (renderer process). Consumer of runner events; owns no orchestration, timing, watchdog, CSV, TOML, capture, or persistence policy |
 | `etl.py` | Polars-based result ETL for `normalize_results.py` |
 | `validation.py` | Shared validation helpers for benchmark run contracts (not the per-benchmark referees) |
 | `thread_study.py` | `solverforge-t<N>` thread-study variants and the 1-vs-N thread report over result CSVs |
@@ -129,6 +132,13 @@ Every module in `src/solverforge_bench/` and its single ownership:
 | `thread_study_report.py` | Renders thread-study result CSVs as the markdown 1-vs-N thread report |
 | `test_thread_study.py` | Thread-study variant registry and report tests, run by `make verify-benchmark-contracts` |
 | `test_solver_output_contracts.py` | Test suite for SolverForge output-completeness classification |
+| `run_benchmark_display.py` | Display launcher behind Make bench targets: `start-renderer`, `stop-renderer`, and `-- CMD` live-session wiring; never pinned, propagates the command's exit status |
+| `render_presentation_fixtures.py` | Renders the 16 deterministic presentation fixture scenarios at 160/120/100/80/60 columns and checks markers plus cell-width fit; `--check` mode backs `make verify-benchmark-presentation` |
+| `test_presentation_formatting.py` | Formatting and display-mode resolution tests |
+| `test_presentation_metrics.py` | Outcome classification, eligibility, budget stats, head-to-head, and run-state tests |
+| `test_presentation_summary.py` | Permanent report and plain-reporter tests over fixture events |
+| `test_presentation_dashboard.py` | Journal transport, display session, and dashboard frame tests including width-fit at five breakpoints |
+| `test_presentation_pty.py` | Real PTY lifecycle test: renderer exit, summary content, machine-tail verbatim print, journal cleanup |
 | `test_verify_solverforge_py_guardrails.py` | Test suite behind `make verify-solverforge-py-guardrail-contract` |
 | `test_reaudit_legacy_publication.py` | Test suite for the legacy publication re-audit |
 | `test_git_provenance.py` | Test suite for the recorded source-tree provenance rule behind `git_dirty` |
@@ -169,7 +179,17 @@ Every module in `src/solverforge_bench/` and its single ownership:
    failures. A SolverForge mandatory-construction stop at the requested time
    limit is a `no_solution` row with no objective and preserved native failure
    details; unrecognized SolverForge exceptions remain `adapter_error`.
-8. `scripts/verify_solverforge_py_guardrails.py` is a release/local wrapper
+8. `runner.py` emits typed presentation events (run planned, persistence
+   opened, lock waiting/acquired, case started, attempt started, attempt
+   finished projected from the recorded row, run completed/failed/interrupted)
+   to a caller-supplied publisher. Events are projections of existing framework
+   data; a presentation failure never affects the run. `cli.py` resolves the
+   display mode (CLI `--display`, then `BENCH_DISPLAY`, then TOML `display`,
+   then TTY-based `auto`), configures console stream logging and solver-output
+   mirroring defaults per mode, and attaches either the live journal publisher
+   or the plain reporter. In live mode the machine-tail lines travel through
+   the journal and the renderer prints them after the summary.
+9. `scripts/verify_solverforge_py_guardrails.py` is a release/local wrapper
    over the same root harness. It runs fixed `solverforge-py` smoke slices and
    paired native/Python comparison slices. Its one-second employee feasibility
    probe covers `n030w4`, `n050w8`, and `n080w8` and requires hard-feasible
@@ -178,6 +198,39 @@ Every module in `src/solverforge_bench/` and its single ownership:
    instance/time-limit/solver matrix, then writes
    `build/solverforge-py-guardrails/summary.json`. Database URL values are
    redacted from recorded commands and persisted run metadata.
+
+## Terminal Presentation Flow
+
+1. `cli.py` resolves the display mode: `--display` flag, then `BENCH_DISPLAY`,
+   then TOML `display`, then `auto` (live on a capable TTY, `verbose` when
+   redirected, `plain` under `NO_COLOR` or a dumb terminal). The mode decides
+   console stream logging (`verbose` only) and the solver-output mirroring
+   default (machine modes only); explicit flags and TOML values always win.
+2. In live mode the renderer process polls a run-scoped journal
+   (`events.jsonl` under a private 0700 directory). Producers append
+   line-delimited JSON events with per-producer sequence numbers and never
+   block; multiple nightly suites share one journal. There is no socket and no
+   daemon.
+3. The renderer refreshes the dashboard from its own clock against the
+   attempt-start monotonic timestamps in the events (about four frames per
+   second), finalizes on the `producer_exit` sentinel or producer-pid death,
+   reconciles the final summary from the complete journal, prints the
+   producer's machine-tail lines verbatim, and removes the journal directory
+   on clean exit. A producer crash yields an explicit "ended without a terminal
+   event" summary, never a fabricated completion.
+4. Aggregations live in `presentation/metrics.py`: outcome classification over
+   `termination_status`/`run_error`/`hard_feasible`/`fair_start_valid`/
+   `validation_error`/`watchdog_killed`, eligibility for comparable scores
+   (validated hard-feasible cost, fair start, no watchdog kill), per-budget
+   wins/ties/median-gap statistics, and paired head-to-head counts on shared
+   instances. They are descriptive only; `wall-110-v1` credit stays on the
+   website. Huge-scale suites render eligible validated costs without any
+   reference value.
+5. Quality gates: the presentation unit suites run inside
+   `make verify-benchmark-contracts`; `make verify-benchmark-presentation`
+   renders all fixture scenarios at 160/120/100/80/60 columns and asserts
+   content markers and cell-width fit. A PTY test drives the real renderer
+   process end to end.
 
 ## Benchmark Specs
 
@@ -705,6 +758,22 @@ Contract gates:
   validators, fair-start checks, native adapter builds, smoke, and paired
   comparison into one release-mode guardrail invocation and summary.
 
+Terminal presentation and build steps:
+
+- `BENCH_DISPLAY` (`auto` default) selects the presentation for Make bench
+  targets; `V=1` streams raw build output instead of quiet `ok`/`fail` steps
+  logged under `BUILD_LOG_DIR` (`logs/build`). Build and download recipes run
+  through the `step` macro; `make install-python-deps`, `db-*`, solver builds,
+  and OR-Tools/optimaru downloads each print one step line.
+- Bench recipes wrap the pinned harness command with
+  `scripts/run_benchmark_display.py`, which starts the unpinned renderer
+  process for live sessions and hands the run-scoped journal over through
+  `BENCH_DISPLAY_JOURNAL`. The nightly starts one renderer before wave one and
+  stops it through an `EXIT` trap; waves, pinning, waits, and first-failure
+  exit status are unchanged. `make verify-benchmark-presentation` renders all
+  presentation fixture scenarios at five terminal widths and checks markers
+  and cell-width fit; no solver runs.
+
 Benchmark runs:
 
 - Quick slices: `make bench-cvrp-quick` (three CVRP instances at 1s and 10s,
@@ -767,9 +836,11 @@ Dashboard:
 
 ## Configuration Contract
 
-- Root TOML keys are `benchmark`, `solver`, `time_limits`,
+- Root TOML keys are `benchmark`, `display`, `solver`, `time_limits`,
   `wall_time_tolerance`, `watchdog_multiplier`, `watchdog_grace_seconds`,
-  `output`, `run_kind`, `nightly`, and `release_tag`.
+  `output`, `run_kind`, `nightly`, and `release_tag`. `display` accepts
+  `auto|live|plain|verbose|quiet` and loses to the CLI flag and
+  `BENCH_DISPLAY`.
 - `[postgres]` accepts `save` and `url`.
 - `[logging]` accepts `level`, `dir`, `file`, `show_solver_output`, and
   `capture_solver_output`.

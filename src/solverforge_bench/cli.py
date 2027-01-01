@@ -231,6 +231,14 @@ def main(
     args.console_stream_logging = uses_console_stream_logging(mode)
     if args.show_solver_output is None:
         args.show_solver_output = default_solver_mirroring(mode)
+    if mode == "live" and args.show_solver_output:
+        print(
+            "warning: show_solver_output is enabled, so raw solver stdout/stderr "
+            "will interleave with the live dashboard; set "
+            "[logging] show_solver_output = false in the config or use "
+            "--no-show-solver-output / BENCH_DISPLAY=plain",
+            file=sys.stderr,
+        )
     try:
         finalize_run_catalog(
             args,
