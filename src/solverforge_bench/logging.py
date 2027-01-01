@@ -16,8 +16,15 @@ def configure_run_logging(
     *,
     level: str,
     log_file: Path,
+    console: bool = True,
 ) -> None:
-    """Configure process-level benchmark logging."""
+    """Configure process-level benchmark logging.
+
+    Production log records always reach ``log_file``. The console stream is
+    presentation policy: interactive display modes (live, plain, quiet) keep
+    the terminal for human output, while machine modes (verbose, and any
+    redirected default) keep today's behavior.
+    """
 
     log_file.parent.mkdir(parents=True, exist_ok=True)
     numeric_level = getattr(logging, level.upper(), None)
@@ -28,13 +35,17 @@ def configure_run_logging(
         fmt="%(asctime)s %(levelname)s [%(name)s] %(message)s",
         datefmt="%Y-%m-%dT%H:%M:%S%z",
     )
-    stream_handler = logging.StreamHandler()
-    stream_handler.setFormatter(formatter)
+    handlers: list[logging.Handler] = []
+    if console:
+        stream_handler = logging.StreamHandler()
+        stream_handler.setFormatter(formatter)
+        handlers.append(stream_handler)
     file_handler = logging.FileHandler(log_file, encoding="utf-8")
     file_handler.setFormatter(formatter)
+    handlers.append(file_handler)
     logging.basicConfig(
         level=numeric_level,
-        handlers=[stream_handler, file_handler],
+        handlers=handlers,
         force=True,
     )
 

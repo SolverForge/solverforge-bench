@@ -15,7 +15,10 @@ url = "postgresql://postgres@localhost/solverforge_bench"
 
 [logging]
 level = "INFO"
-show_solver_output = true
+# Solver stdout/stderr stays in per-solver files by default so the terminal
+# belongs to the dashboard. Set true (or --show-solver-output) to mirror the
+# raw solver streams; mirroring switches the console to plain output rules.
+show_solver_output = false
 capture_solver_output = true
 
 [benchmarks.cvrp]

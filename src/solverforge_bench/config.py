@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from solverforge_bench.presentation.display import DISPLAY_MODES
+
 
 class BenchmarkConfigError(ValueError):
     """Raised when a benchmark TOML config is invalid."""
@@ -22,6 +24,7 @@ class BenchmarkConfig:
 
 ROOT_KEYS = {
     "benchmark",
+    "display",
     "solver",
     "time_limits",
     "wall_time_tolerance",
@@ -238,6 +241,7 @@ def _validate_values(values: dict[str, Any]) -> None:
     list_keys = {"solver", "time_limits", "datasets", "instances"}
     string_keys = {
         "dataset_set",
+        "display",
         "output",
         "run_kind",
         "release_tag",
@@ -278,6 +282,11 @@ def _validate_values(values: dict[str, Any]) -> None:
         available = ", ".join(RUN_KIND_CHOICES)
         raise BenchmarkConfigError(
             f"run_kind must be one of: {available}; got {values['run_kind']!r}"
+        )
+    if "display" in values and values["display"] not in DISPLAY_MODES:
+        available = ", ".join(DISPLAY_MODES)
+        raise BenchmarkConfigError(
+            f"display must be one of: {available}; got {values['display']!r}"
         )
 
 

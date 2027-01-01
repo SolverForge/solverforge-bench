@@ -17,12 +17,41 @@ from solverforge_bench.config import (
     finalize_run_catalog,
     load_benchmark_config,
 )
+from solverforge_bench.presentation.console import (
+    DisplaySession,
+    default_solver_mirroring,
+    journal_from_env,
+    requested_mode,
+    resolve_session_mode,
+    uses_console_stream_logging,
+)
+from solverforge_bench.presentation.display import DISPLAY_MODES
 from solverforge_bench.registry import canonical_specs
 from solverforge_bench.redaction import redact_sensitive_command_args
 from solverforge_bench.runner import run_benchmark
 from solverforge_bench.validation import validate_unique_solvers
 
 LOGGER = logging.getLogger(__name__)
+
+
+class _DisplayLost:
+    """One-shot guard: a presentation failure must never fail a benchmark."""
+
+    def __init__(self) -> None:
+        self.warned = False
+
+    def send(self, session: DisplaySession, event: dict[str, object]) -> None:
+        try:
+            session.send(event)
+        except Exception as exc:
+            if self.warned:
+                return
+            self.warned = True
+            print(
+                f"warning: display stream disabled after {exc.__class__.__name__}; "
+                "the benchmark continues and file logging is unaffected",
+                file=sys.stderr,
+            )
 
 
 def main(
@@ -152,6 +181,16 @@ def main(
         help="Explicit benchmark run log path.",
     )
     shared_parent.add_argument(
+        "--display",
+        choices=DISPLAY_MODES,
+        default=None,
+        help=(
+            "Terminal presentation mode. Defaults to BENCH_DISPLAY, then "
+            "auto: live dashboard on a terminal, machine output when "
+            "redirected."
+        ),
+    )
+    shared_parent.add_argument(
         "--show-solver-output",
         action=argparse.BooleanOptionalAction,
         default=None,
@@ -178,11 +217,20 @@ def main(
     release_tag_from_cli = args.release_tag is not None
     postgres_url_from_cli = args.postgres_url is not None
     save_postgres_from_cli = args.save_postgres is not None
+    # Presentation precedence: CLI flag, then BENCH_DISPLAY environment
+    # (Make-level setting), then explicit TOML, then defaults below.
+    if args.display is None:
+        args.display = requested_mode(None)
     apply_benchmark_config(args, config)
     finalize_benchmark_defaults(
         args,
         postgres_url_enables_save=postgres_url_from_cli and not save_postgres_from_cli,
     )
+    mode = resolve_session_mode(args.display)
+    args.display_mode = mode
+    args.console_stream_logging = uses_console_stream_logging(mode)
+    if args.show_solver_output is None:
+        args.show_solver_output = default_solver_mirroring(mode)
     try:
         finalize_run_catalog(
             args,
@@ -196,16 +244,58 @@ def main(
     args.repo_root = repo_root
     args.benchmark_root = _benchmark_root(repo_root, args.spec.name)
     _validate_solvers(args)
+    session = DisplaySession(mode, benchmark=args.spec.name, journal=journal_from_env())
+    display = _DisplayLost()
+
+    def publish(event: dict[str, object]) -> None:
+        display.send(session, event)
+
     try:
-        output_path = run_benchmark(args.spec, args)
+        output_path = run_benchmark(
+            args.spec,
+            args,
+            publisher=publish if session.renders or session.reporter else None,
+        )
+    except KeyboardInterrupt:
+        display.send(
+            session,
+            {
+                "type": "producer_exit",
+                "status": 130,
+                "machine_lines": [],
+            },
+        )
+        session.close(status=130, machine_lines=[])
+        print("interrupted", file=sys.stderr)
+        raise SystemExit(130) from None
+    except SystemExit:
+        session.close(status=1, machine_lines=[])
+        raise
     except Exception:
         LOGGER.exception("benchmark_failed benchmark=%s", args.spec.name)
+        session.close(status=1, machine_lines=[])
         raise
-    print(output_path)
+    machine_lines = [str(output_path)]
     if getattr(args, "log_path", None):
-        print(f"log_path={args.log_path}")
+        machine_lines.append(f"log_path={args.log_path}")
     if getattr(args, "postgres_run_id", None):
-        print(f"postgres_run_id={args.postgres_run_id}")
+        machine_lines.append(f"postgres_run_id={args.postgres_run_id}")
+    if session.renders:
+        # The renderer prints the machine tail after the summary; raw prints
+        # here would corrupt its terminal region.
+        display.send(
+            session,
+            {
+                "type": "producer_exit",
+                "status": 0,
+                "machine_lines": machine_lines,
+            },
+        )
+        session.close(status=0, machine_lines=machine_lines)
+    else:
+        session.close(status=0, machine_lines=machine_lines)
+        for line in machine_lines:
+            print(line)
 
 
 def _benchmark_root(repo_root: Path, benchmark_name: str) -> Path:

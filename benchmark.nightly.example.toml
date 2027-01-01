@@ -11,7 +11,9 @@ url = "postgresql://postgres@localhost/solverforge_bench"
 
 [logging]
 level = "INFO"
-show_solver_output = true
+# Raw solver streams stay in per-solver files; the nightly console is either
+# the live dashboard (manual) or machine output (cron, redirected).
+show_solver_output = false
 capture_solver_output = true
 
 [benchmarks.employee-scheduling]

@@ -5,9 +5,10 @@ from __future__ import annotations
 import fcntl
 import logging
 import os
+import time
 from contextlib import ExitStack
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from solverforge_bench.csv import IncrementalCsvWriter, benchmark_columns
 from solverforge_bench.execution import run_solver, watchdog_limit_seconds
@@ -22,6 +23,8 @@ from solverforge_bench.matrix import BenchmarkMatrix, BenchmarkMatrixTracker
 from solverforge_bench.model import BenchmarkRow, BenchmarkSpec, Evaluation
 from solverforge_bench.pins import case_key
 from solverforge_bench.postgres import PostgresResultWriter, make_postgres_config
+from solverforge_bench.presentation import events as presentation_events
+from solverforge_bench.presentation.suites import presentation_for
 from solverforge_bench.validation import (
     validate_solver_versions,
     validate_unique_solvers,
@@ -29,8 +32,20 @@ from solverforge_bench.validation import (
 
 LOGGER = logging.getLogger(__name__)
 
+EventPublisher = Callable[[dict[str, Any]], None]
 
-def run_benchmark(spec: BenchmarkSpec, args: Any) -> Path:
+
+def _noop_publisher(event: dict[str, Any]) -> None:
+    del event
+
+
+def run_benchmark(
+    spec: BenchmarkSpec,
+    args: Any,
+    publisher: EventPublisher | None = None,
+) -> Path:
+    emit = publisher or _noop_publisher
+    run_started_monotonic = time.monotonic()
     run_stamp = getattr(args, "run_stamp")
     output_path = (
         Path(args.output) if args.output else spec.output_path(args, run_stamp)
@@ -40,7 +55,11 @@ def run_benchmark(spec: BenchmarkSpec, args: Any) -> Path:
         args=args,
         benchmark_name=spec.name,
     )
-    configure_run_logging(level=args.log_level, log_file=log_path)
+    configure_run_logging(
+        level=args.log_level,
+        log_file=log_path,
+        console=getattr(args, "console_stream_logging", True),
+    )
     args.log_path = log_path
     solvers = validate_unique_solvers(args.solver or spec.default_solvers)
     time_limits = args.time_limits or spec.default_time_limits
@@ -73,8 +92,8 @@ def run_benchmark(spec: BenchmarkSpec, args: Any) -> Path:
         "solver_versions=%s expected_result_count=%s matrix_sha256=%s",
         spec.name,
         spec.category,
-        ",".join(solvers),
-        ",".join(str(item) for item in time_limits),
+        ", ".join(solvers),
+        ", ".join(str(item) for item in time_limits),
         output_path,
         artifact_dir,
         log_path,
@@ -84,9 +103,43 @@ def run_benchmark(spec: BenchmarkSpec, args: Any) -> Path:
         matrix.expected_count,
         matrix.sha256,
     )
+    emit(
+        presentation_events.run_planned(
+            benchmark=spec.name,
+            title=presentation_for(spec.name).title,
+            category=spec.category,
+            solvers=[
+                {"name": name, "version": version.version}
+                for name, version in solver_versions.items()
+            ],
+            time_limits=[int(value) for value in time_limits],
+            expected_count=matrix.expected_count,
+            matrix_sha256=matrix.sha256,
+            run_kind=str(args.run_kind),
+            nightly=bool(args.nightly),
+            output_path=str(output_path),
+            log_path=str(log_path),
+            solver_log_dir=str(solver_log_dir),
+            cpus=presentation_events.cpu_affinity(),
+            cases=[
+                {
+                    "index": index,
+                    "instance": case.instance,
+                    "dataset": case.dataset,
+                    "dataset_set": case.dataset_set,
+                    "instance_size": case.instance_size,
+                }
+                for index, case in enumerate(matrix.cases)
+            ],
+        )
+    )
 
     lock_path = _benchmark_lock_path()
+    if lock_path:
+        emit(presentation_events.lock_waiting(lock_path=str(lock_path)))
     lock_handle = _acquire_benchmark_lock(lock_path) if lock_path else None
+    if lock_handle:
+        emit(presentation_events.lock_acquired(lock_path=str(lock_path)))
     try:
         postgres_writer = None
         with ExitStack() as stack:
@@ -96,6 +149,13 @@ def run_benchmark(spec: BenchmarkSpec, args: Any) -> Path:
                 )
             )
             LOGGER.info("csv_writer_opened path=%s", output_path)
+            emit(
+                presentation_events.persistence_opened(
+                    csv_path=str(output_path),
+                    log_path=str(log_path),
+                    postgres_run_id=getattr(args, "postgres_run_id", None),
+                )
+            )
             if args.save_postgres:
                 postgres_writer = stack.enter_context(
                     PostgresResultWriter(
@@ -114,8 +174,15 @@ def run_benchmark(spec: BenchmarkSpec, args: Any) -> Path:
                 )
                 args.postgres_run_id = str(postgres_writer.run_id)
                 LOGGER.info("postgres_run_opened run_id=%s", args.postgres_run_id)
+                emit(
+                    presentation_events.persistence_opened(
+                        csv_path=str(output_path),
+                        log_path=str(log_path),
+                        postgres_run_id=args.postgres_run_id,
+                    )
+                )
 
-            for case in matrix.cases:
+            for case_index, case in enumerate(matrix.cases):
                 case_input_hash = input_hashes[case_key(case)]
                 LOGGER.info(
                     "case_start dataset=%s dataset_set=%s instance=%s "
@@ -124,6 +191,16 @@ def run_benchmark(spec: BenchmarkSpec, args: Any) -> Path:
                     case.dataset_set,
                     case.instance,
                     case.instance_size,
+                )
+                emit(
+                    presentation_events.case_started(
+                        index=case_index,
+                        total=len(matrix.cases),
+                        dataset=case.dataset,
+                        dataset_set=case.dataset_set,
+                        instance=case.instance,
+                        instance_size=case.instance_size,
+                    )
                 )
                 for time_limit in time_limits:
                     watchdog_seconds = watchdog_limit_seconds(
@@ -153,6 +230,16 @@ def run_benchmark(spec: BenchmarkSpec, args: Any) -> Path:
                             watchdog_seconds,
                             captured_stdout_path,
                             captured_stderr_path,
+                        )
+                        attempt_start_monotonic = time.monotonic()
+                        emit(
+                            presentation_events.attempt_started(
+                                instance=case.instance,
+                                solver=solver_name,
+                                time_limit_seconds=time_limit,
+                                watchdog_seconds=watchdog_seconds,
+                                start_monotonic=attempt_start_monotonic,
+                            )
                         )
                         run = run_solver(
                             benchmark_name=spec.name,
@@ -198,12 +285,52 @@ def run_benchmark(spec: BenchmarkSpec, args: Any) -> Path:
                             run.run_error,
                             evaluation.hard_feasible,
                         )
+                        # Recorded only now: the row survived the matrix check
+                        # and both persistence writers.
+                        emit(presentation_events.attempt_finished_from_row(row, case))
             matrix_tracker.assert_complete()
+    except KeyboardInterrupt:
+        emit(
+            presentation_events.run_interrupted(
+                recorded=matrix_tracker.observed_count,
+                expected=matrix.expected_count,
+                csv_path=str(output_path) if output_path.exists() else None,
+                log_path=str(log_path),
+            )
+        )
+        raise
+    except Exception as exc:
+        emit(
+            presentation_events.run_failed(
+                error_type=exc.__class__.__name__,
+                message=str(exc),
+                recorded=matrix_tracker.observed_count,
+                expected=matrix.expected_count,
+                csv_path=str(output_path) if output_path.exists() else None,
+                log_path=str(log_path),
+            )
+        )
+        raise
     finally:
         if lock_handle is not None:
             _release_benchmark_lock(lock_handle)
 
+    elapsed = time.monotonic() - run_started_monotonic
     LOGGER.info("benchmark_completed benchmark=%s output=%s", spec.name, output_path)
+    emit(
+        presentation_events.run_completed(
+            recorded=matrix_tracker.observed_count,
+            expected=matrix.expected_count,
+            elapsed_seconds=elapsed,
+            csv_path=str(output_path),
+            log_path=str(log_path),
+            solver_log_dir=str(solver_log_dir),
+            postgres_run_id=getattr(args, "postgres_run_id", None),
+            solver_versions={
+                name: version.version for name, version in solver_versions.items()
+            },
+        )
+    )
     return output_path
 
 
