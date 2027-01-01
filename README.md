@@ -669,9 +669,12 @@ structure, pinning, and exit-status behavior untouched.
 Raw solver output: per-solver stdout/stderr files are still written by default
 (`--capture-solver-output`, on). Console mirroring (`--show-solver-output`)
 defaults off in interactive modes because raw solver streams cannot share the
-terminal with the dashboard; the example TOMLs set
+terminal with the dashboard; the example TOMLs additionally set
 `show_solver_output = false`, and an explicit flag or TOML value always wins
-over the mode default.
+over the mode default. A live run with mirroring enabled warns and interleaves.
+
+The presentation preview (`make preview-presentation`) replays a synthetic
+fixture run through the real renderer with no solver execution.
 
 ## Logging
 
@@ -690,11 +693,12 @@ is provided, the run log uses that exact file and solver captures are written
 under `PATH`'s parent in a `<log_stem>_<benchmark>_<run_stamp>/solvers/`
 directory.
 
-Solver output is persisted to files and, in machine modes (`verbose`, and any
-redirected run), mirrored to the benchmark console. In interactive modes
-(`live`, `plain`, `quiet`) the default is files-only, so the terminal belongs
-to the presentation layer; pass `--show-solver-output` or set
-`[logging] show_solver_output = true` to mirror the raw streams. Use
+Solver output is persisted to files. Console mirroring is the machine-mode
+default (`verbose`, and any redirected run), but the committed example TOMLs
+set `show_solver_output = false`, so with those configs output stays
+files-only everywhere and the terminal belongs to the presentation layer.
+Pass `--show-solver-output` or set `[logging] show_solver_output = true` to
+mirror the raw streams. Use
 `--no-capture-solver-output` to disable per-solver output files.
 Solver exceptions are caught per solver/case/time-limit and become result rows
 with `run_error`; full tracebacks are kept in the stderr/run logs. Fatal output
