@@ -160,7 +160,7 @@ class SummaryRenderingTests(unittest.TestCase):
         for part in parts:
             console.print(part)
         text = console.file.getvalue()  # type: ignore[attr-defined]
-        self.assertIn("BENCHMARK COMPLETE", text)
+        self.assertIn("BENCHMARK INCOMPLETE", text)
         self.assertIn("SOLVERFORGE HEAD-TO-HEAD", text)
         self.assertIn("ATTENTION", text)
         self.assertIn("6 / 8 attempts", text)
@@ -229,8 +229,8 @@ class SummaryRenderingTests(unittest.TestCase):
                 ),
                 {
                     "type": "run_completed",
-                    "recorded": 2,
-                    "expected": 8,
+                    "recorded": 1,
+                    "expected": 1,
                     "elapsed_seconds": 30.0,
                     "csv_path": "/o.csv",
                     "log_path": "/r.log",
@@ -304,7 +304,7 @@ class PlainReporterTests(unittest.TestCase):
         text = buffer.getvalue()
         self.assertIn("→ X-n101-k25", text)
         self.assertIn("27,591", text)
-        self.assertIn("BENCHMARK COMPLETE", text)
+        self.assertIn("BENCHMARK INCOMPLETE", text)
 
     def test_send_after_close_is_ignored(self) -> None:
         reporter, buffer = self._reporter()

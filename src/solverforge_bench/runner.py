@@ -70,6 +70,7 @@ def run_benchmark(
         time_limits_seconds=time_limits,
     )
     matrix_tracker = BenchmarkMatrixTracker(matrix)
+    recorded = 0
     # Hashed once per case: the same digest is the fair-start witness's input
     # hash and the instance version the warehouse pins for the run.
     input_hashes = {
@@ -286,6 +287,7 @@ def run_benchmark(
                         writer.write_row(row.as_dict())
                         if postgres_writer is not None:
                             postgres_writer.write_row(row)
+                        recorded += 1
                         LOGGER.info(
                             "solver_end instance=%s solver=%s time_limit=%s "
                             "actual_time=%.6f watchdog_killed=%s run_error=%s "
@@ -306,7 +308,7 @@ def run_benchmark(
         emit(
             presentation_events.run_interrupted(
                 benchmark=spec.name,
-                recorded=matrix_tracker.observed_count,
+                recorded=recorded,
                 expected=matrix.expected_count,
                 csv_path=str(output_path) if output_path.exists() else None,
                 log_path=str(log_path),
@@ -319,7 +321,7 @@ def run_benchmark(
                 benchmark=spec.name,
                 error_type=exc.__class__.__name__,
                 message=str(exc),
-                recorded=matrix_tracker.observed_count,
+                recorded=recorded,
                 expected=matrix.expected_count,
                 csv_path=str(output_path) if output_path.exists() else None,
                 log_path=str(log_path),
@@ -335,7 +337,7 @@ def run_benchmark(
     emit(
         presentation_events.run_completed(
             benchmark=spec.name,
-            recorded=matrix_tracker.observed_count,
+            recorded=recorded,
             expected=matrix.expected_count,
             elapsed_seconds=elapsed,
             csv_path=str(output_path),

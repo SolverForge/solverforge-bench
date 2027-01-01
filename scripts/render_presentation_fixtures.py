@@ -81,7 +81,7 @@ def attempt_start(
         "instance": instance,
         "solver": solver,
         "time_limit_seconds": budget,
-        "watchdog_seconds": budget * 1.25,
+        "watchdog_seconds": max(budget * 1.25, budget + 5),
         "start_monotonic": time.monotonic() - ago,
     }
 
@@ -107,7 +107,8 @@ def result(
         "cost": cost,
         "quality_ratio": ratio,
         "actual_time_seconds": wall,
-        "wall_time_over_limit": wall > budget,
+        "overshoot_seconds": max(0, wall - budget),
+        "wall_time_over_limit": wall > budget * 1.1,
         "watchdog_killed": False,
         "fair_start_valid": True,
         "validation_error": None,
@@ -186,7 +187,7 @@ def late_solver() -> list[dict]:
     return events
 
 
-def outside_credit() -> list[dict]:
+def outside_tolerance() -> list[dict]:
     events = mid_run()
     events.append(attempt_start("X-n102-k12", "solverforge", ago=11.42))
     events.append(result("X-n101-k11", "solverforge", wall=11.42))
@@ -240,7 +241,13 @@ def validation_failure() -> list[dict]:
 
 
 def completed_clean() -> list[dict]:
-    events = fresh_run()
+    events = [
+        planned(
+            cases=2,
+            budgets=[10],
+            solvers=[SOLVERS[0], {"name": "pyvrp", "version": "0.14.1"}],
+        )
+    ]
     events.extend(
         [
             result("X-n101-k11", "solverforge", cost=26602, ratio=1.0),
@@ -249,16 +256,16 @@ def completed_clean() -> list[dict]:
             result("X-n102-k12", "solverforge", cost=27040, ratio=1.002),
         ]
     )
-    events.append(completed(24, 24, elapsed_seconds=271.0))
+    events.append(completed(4, 4, elapsed_seconds=41.0))
     return events
 
 
 def completed_with_issues() -> list[dict]:
-    events = completed_clean()[:-1]
+    events = completed_clean()[:-2]
     events.append(
         result(
-            "X-n103-k13",
-            "optimaru",
+            "X-n102-k12",
+            "solverforge",
             termination_status="no_solution",
             hard_feasible=False,
             cost=None,
@@ -266,7 +273,7 @@ def completed_with_issues() -> list[dict]:
             run_error="NoSolutionFoundError",
         )
     )
-    events.append(completed(24, 24))
+    events.append(completed(4, 4))
     return events
 
 
@@ -441,7 +448,7 @@ SCENARIOS = {
     "mid-run": (mid_run, ["● Running", "◆", "RECENT RESULTS"]),
     "near-complete": (near_complete, ["● Running"]),
     "late-solver": (late_solver, ["over budget"]),
-    "outside-credit": (outside_credit, ["outside credit allowance"]),
+    "outside-tolerance": (outside_tolerance, ["outside wall tolerance"]),
     "watchdog": (watchdog, ["Running"]),
     "solver-error": (solver_error, ["Running"]),
     "validation-failure": (validation_failure, ["Running"]),
@@ -460,7 +467,7 @@ DASHBOARD_SCENARIOS = {
     "mid-run",
     "near-complete",
     "late-solver",
-    "outside-credit",
+    "outside-tolerance",
     "watchdog",
     "solver-error",
     "validation-failure",

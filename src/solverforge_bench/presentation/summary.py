@@ -49,16 +49,10 @@ def _header(state: SuiteState) -> RenderableType:
     return Group(table, Rule(style="rule"))
 
 
-def _status_banner(state: SuiteState) -> RenderableType:
-    counts = state.outcome_counts
+def _status_banner(state: SuiteState, incomplete_stream: bool) -> RenderableType:
     issues = (
-        counts.get(metrics.OUTCOME_NO_SOLUTION, 0)
-        + counts.get(metrics.OUTCOME_ADAPTER_ERROR, 0)
-        + counts.get(metrics.OUTCOME_MODEL_INVALID, 0)
-        + counts.get(metrics.OUTCOME_INVALID_SOLUTION, 0)
-        + counts.get(metrics.OUTCOME_INVALID_START, 0)
-        + counts.get(metrics.OUTCOME_INFEASIBLE, 0)
-        + counts.get(metrics.OUTCOME_WATCHDOG, 0)
+        len(state.results)
+        - state.outcome_counts.get(metrics.OUTCOME_FEASIBLE, 0)
         + state.late_count
     )
     if state.status == "failed":
@@ -67,6 +61,16 @@ def _status_banner(state: SuiteState) -> RenderableType:
     elif state.status == "interrupted":
         icon, style, label = "▲", "warning", "BENCHMARK INTERRUPTED"
         duration = None
+    elif (
+        incomplete_stream
+        or state.status != "completed"
+        or not state.expected_count
+        or state.recorded != state.expected_count
+        or len(state.result_by_key) != state.recorded
+        or len(state.results) != state.recorded
+    ):
+        icon, style, label = "▲", "warning", "BENCHMARK INCOMPLETE"
+        duration = state.elapsed_seconds
     elif issues:
         icon, style, label = "▲", "warning", "BENCHMARK COMPLETE WITH ISSUES"
         duration = state.elapsed_seconds
@@ -98,21 +102,13 @@ def _counts_line(state: SuiteState) -> RenderableType:
     text.append(f"{recorded} / {expected} attempts", style="bold")
     text.append("  ·  ", style="muted")
     text.append(f"{counts.get(metrics.OUTCOME_FEASIBLE, 0)} feasible", style="success")
-    failures = (
-        counts.get(metrics.OUTCOME_NO_SOLUTION, 0)
-        + counts.get(metrics.OUTCOME_ADAPTER_ERROR, 0)
-        + counts.get(metrics.OUTCOME_MODEL_INVALID, 0)
-        + counts.get(metrics.OUTCOME_INVALID_SOLUTION, 0)
-        + counts.get(metrics.OUTCOME_INVALID_START, 0)
-        + counts.get(metrics.OUTCOME_INFEASIBLE, 0)
-        + counts.get(metrics.OUTCOME_WATCHDOG, 0)
-    )
+    failures = len(state.results) - counts.get(metrics.OUTCOME_FEASIBLE, 0)
     if failures:
         text.append("  ·  ", style="muted")
         text.append(f"{failures} failed outcomes", style="failure")
     if state.late_count:
         text.append("  ·  ", style="muted")
-        text.append(f"{state.late_count} outside allowance", style="warning")
+        text.append(f"{state.late_count} outside wall tolerance", style="warning")
     return Group(text, Text())
 
 
@@ -201,7 +197,7 @@ def _eligible_score_table(
     best_overall: float | None = None
     for entry in ranked:
         if entry.costs:
-            candidate = min(entry.costs)
+            candidate = entry.median_cost
             best_overall = (
                 candidate if best_overall is None else min(best_overall, candidate)
             )
@@ -210,7 +206,7 @@ def _eligible_score_table(
         is_best = (
             entry.costs
             and best_overall is not None
-            and min(entry.costs) == best_overall
+            and entry.median_cost == best_overall
         )
         median_text = (
             Text(
@@ -271,7 +267,11 @@ def _solverforge_only_table(state: SuiteState) -> RenderableType | None:
         line = [Text(safe_text(case.instance))]
         for solver, budget in columns:
             row = state.result_by_key.get((case.instance, budget, solver))
-            if row and row.get("quality_ratio") is not None:
+            if (
+                row
+                and metrics.is_eligible_score(row)
+                and row.get("quality_ratio") is not None
+            ):
                 line.append(Text(format_gap(row.get("quality_ratio")), style="number"))
             else:
                 line.append(Text(MISSING, style="muted"))
@@ -380,12 +380,19 @@ def suite_summary(
     state: SuiteState, *, incomplete_stream: bool = False
 ) -> list[RenderableType]:
     parts: list[RenderableType] = [_header(state)]
-    parts.append(_status_banner(state))
+    parts.append(_status_banner(state, incomplete_stream))
     if state.status == "failed":
         detail = _failure_detail(state)
         if detail:
             parts.append(detail)
     parts.append(_counts_line(state))
+    if state.late_count:
+        parts.append(
+            Text(
+                "Comparisons include late returns · not public rankings",
+                style="warning",
+            )
+        )
     parts.append(Text())
     if _is_solverforge_only(state):
         only = _solverforge_only_table(state)

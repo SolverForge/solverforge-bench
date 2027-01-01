@@ -85,10 +85,11 @@ class RendererPtyTests(unittest.TestCase):
         try:
             publisher.send(planned())
             publisher.send(result())
+            publisher.send(dict(result(), solver="pyvrp"))
             publisher.send(
                 {
                     "type": "run_completed",
-                    "recorded": 1,
+                    "recorded": 2,
                     "expected": 2,
                     "elapsed_seconds": 4.0,
                     "csv_path": "/repo/out.csv",
@@ -172,7 +173,7 @@ class RendererPtyTests(unittest.TestCase):
         reporter.send(planned())
         reporter.send(result())
         reporter.close()
-        self.assertIn("BENCHMARK COMPLETE", buffer.getvalue())
+        self.assertIn("BENCHMARK INCOMPLETE", buffer.getvalue())
 
 
 if __name__ == "__main__":

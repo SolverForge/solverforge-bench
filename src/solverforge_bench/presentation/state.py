@@ -135,8 +135,8 @@ class RunState:
         """Route an event to its suite by benchmark tag when present."""
 
         benchmark = event.get("benchmark")
-        if isinstance(benchmark, str) and benchmark in self.suites:
-            return self.suites[benchmark]
+        if isinstance(benchmark, str):
+            return self.suites.get(benchmark)
         return self._latest_running()
 
     # -- event handlers ---------------------------------------------------
@@ -242,6 +242,13 @@ class RunState:
             int(row.get("time_limit_seconds", 0)),
             str(row.get("solver")),
         )
+        attempt = state.active_attempt
+        if attempt and key == (
+            attempt.instance,
+            attempt.time_limit_seconds,
+            attempt.solver,
+        ):
+            state.active_attempt = None
         state.result_by_key[key] = row
         state.results.append(row)
         state.recorded += 1
@@ -283,7 +290,8 @@ class RunState:
         if state is None:
             return
         state.status = "interrupted"
-        state.interrupted_recorded = int(event.get("recorded", state.recorded))
+        state.recorded = int(event.get("recorded", state.recorded))
+        state.interrupted_recorded = state.recorded
         state.expected_count = int(event.get("expected", state.expected_count))
         state.csv_path = str(event.get("csv_path") or state.csv_path)
         state.log_path = str(event.get("log_path") or state.log_path)
@@ -327,15 +335,20 @@ def current_comparison(state: SuiteState) -> list[dict[str, Any]]:
 
     attempt = state.active_attempt
     case = state.current_case
-    if attempt is None or case is None:
+    if case is None:
         return []
-    budget = attempt.time_limit_seconds
+    if attempt is not None:
+        budget = attempt.time_limit_seconds
+    elif state.results and state.results[-1]["instance"] == case.instance:
+        budget = int(state.results[-1]["time_limit_seconds"])
+    else:
+        return []
     rows: list[dict[str, Any]] = []
     for solver in state.solver_names:
         recorded = state.result_by_key.get((case.instance, budget, solver))
         if recorded is not None:
             rows.append({**recorded, "view": "done"})
-        elif solver == attempt.solver:
+        elif attempt and solver == attempt.solver:
             rows.append(
                 {
                     "instance": case.instance,

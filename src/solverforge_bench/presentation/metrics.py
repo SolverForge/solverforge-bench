@@ -43,7 +43,7 @@ OUTCOME_LABELS = {
 # Timing is a separate dimension from the outcome.
 TIMING_WITHIN = "within"
 TIMING_OVER_BUDGET = "over_budget"
-TIMING_OUTSIDE_CREDIT = "outside_credit"
+TIMING_LATE = "late"
 TIMING_WATCHDOG = "timing_watchdog"
 
 
@@ -82,6 +82,10 @@ def classify_outcome(row: Mapping[str, object]) -> str:
 def classify_timing(row: Mapping[str, object]) -> str:
     if row.get("watchdog_killed"):
         return TIMING_WATCHDOG
+    if row.get("wall_time_over_limit"):
+        return TIMING_LATE
+    if row.get("overshoot_seconds", 0):
+        return TIMING_OVER_BUDGET
     return TIMING_WITHIN
 
 
@@ -89,10 +93,8 @@ def is_eligible_score(row: Mapping[str, object]) -> bool:
     """Whether the row carries a validated, comparable objective value."""
 
     return (
-        row.get("hard_feasible") is True
-        and not row.get("validation_error")
-        and row.get("fair_start_valid") is not False
-        and not row.get("watchdog_killed")
+        classify_outcome(row) == OUTCOME_FEASIBLE
+        and row.get("fair_start_valid") is True
         and row.get("cost") is not None
     )
 
@@ -168,7 +170,18 @@ def budget_stats(
             if isinstance(ratio, (int, float)):
                 bucket.gaps.append(float(ratio))
         by_instance[str(row.get("instance"))].append(row)
+    kinds = {
+        classify_reference(row)
+        for group in by_instance.values()
+        for row in group
+        if is_eligible_score(row) and row.get("quality_ratio") is not None
+    }
+    if len(kinds) != 1 or None in kinds:
+        for bucket in stats.values():
+            bucket.gaps.clear()
     for instance_rows in by_instance.values():
+        if {row.get("solver") for row in instance_rows} != stats.keys():
+            continue
         eligible = [
             row
             for row in instance_rows
@@ -212,8 +225,7 @@ def head_to_head(
         solver = str(row.get("solver"))
         if solver not in {ours, other}:
             continue
-        if is_eligible_score(row):
-            by_instance[str(row.get("instance"))][solver] = row
+        by_instance[str(row.get("instance"))][solver] = row
     result = {
         "better": 0,
         "equal": 0,
@@ -223,8 +235,10 @@ def head_to_head(
         "other_only": 0,
     }
     for pair in by_instance.values():
-        ours_row = pair.get(ours)
-        other_row = pair.get(other)
+        if ours not in pair or other not in pair:
+            continue
+        ours_row = pair[ours] if is_eligible_score(pair[ours]) else None
+        other_row = pair[other] if is_eligible_score(pair[other]) else None
         if ours_row is None and other_row is None:
             continue
         if ours_row is None:
@@ -305,7 +319,7 @@ def attention_rows(rows: Iterable[Mapping[str, object]], limit: int = 8) -> list
     lines: list[str] = []
     for row in rows:
         outcome = classify_outcome(row)
-        if outcome in {OUTCOME_FEASIBLE, OUTCOME_UNKNOWN}:
+        if outcome == OUTCOME_FEASIBLE:
             continue
         identity = (
             f"{row.get('instance')} · {row.get('solver')} · "

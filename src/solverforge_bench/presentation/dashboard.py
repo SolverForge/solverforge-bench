@@ -109,9 +109,9 @@ def _active_attempt_panel(suite: SuiteState, width: int) -> RenderableType | Non
     elapsed = max(0.0, now - attempt.start_monotonic)
     budget = attempt.time_limit_seconds
     fraction = elapsed / budget if budget else 0.0
-    credit_boundary = budget * suite.wall_time_tolerance
+    tolerance_boundary = budget * suite.wall_time_tolerance
     overflow = elapsed > budget
-    beyond_credit = elapsed > credit_boundary
+    beyond_tolerance = elapsed > tolerance_boundary
 
     title = Text()
     title.append("● ", style="active")
@@ -130,25 +130,25 @@ def _active_attempt_panel(suite: SuiteState, width: int) -> RenderableType | Non
     body.add_row(
         _bar(fraction, width),
         Text(
-            f"{format_duration(elapsed)} / {format_duration(float(budget))}",
+            f"~{format_duration(elapsed)} / {format_duration(float(budget))}",
             style="number",
         ),
     )
     timing = Text(style="muted")
-    if beyond_credit:
-        timing.append("outside credit allowance", style="warning")
+    if beyond_tolerance:
+        timing.append("outside wall tolerance", style="warning")
         timing.append(f"    watchdog {format_duration(attempt.watchdog_seconds)}")
     elif overflow:
         timing.append(
             f"over budget by {format_duration(elapsed - budget)}", style="warning"
         )
         timing.append(
-            f"    credit boundary {format_duration(credit_boundary)} · "
+            f"    wall tolerance {format_duration(tolerance_boundary)} · "
             f"watchdog {format_duration(attempt.watchdog_seconds)}"
         )
     else:
         timing.append(
-            f"credit boundary {format_duration(credit_boundary)} · "
+            f"wall tolerance {format_duration(tolerance_boundary)} · "
             f"watchdog {format_duration(attempt.watchdog_seconds)}"
         )
     return Panel(
@@ -208,7 +208,10 @@ def _comparison_table(suite: SuiteState) -> RenderableType | None:
             outcome = metrics.classify_outcome(row)
             cost = row.get("cost")
             is_best = (
-                best_cost is not None and cost is not None and float(cost) == best_cost
+                metrics.is_eligible_score(row)
+                and best_cost is not None
+                and cost is not None
+                and float(cost) == best_cost
             )
             status = metrics.OUTCOME_LABELS[outcome]
             if outcome == metrics.OUTCOME_FEASIBLE:
@@ -221,9 +224,12 @@ def _comparison_table(suite: SuiteState) -> RenderableType | None:
                 status_text = Text(f"{glyph} {status}", style=status_style)
             wall = row.get("actual_time_seconds")
             budget_frac = float(wall) / budget if wall is not None and budget else None
-            if row.get("watchdog_killed"):
+            timing = metrics.classify_timing(row)
+            if timing == metrics.TIMING_WATCHDOG:
                 status_text = Text("✗ Watchdog", style="failure")
-            elif row.get("wall_time_over_limit"):
+            elif timing == metrics.TIMING_OVER_BUDGET:
+                status_text.append(" (over)", style="warning")
+            elif timing == metrics.TIMING_LATE:
                 status_text.append(" (late)", style="warning")
             table.add_row(
                 solver_text,
@@ -252,7 +258,7 @@ def _comparison_table(suite: SuiteState) -> RenderableType | None:
     note = Text()
     if best_cost is not None:
         note.append(f"Best cost {format_cost(best_cost)}", style="best")
-    note.append("    lower cost is better", style="muted")
+    note.append("    lower is better · includes late rows", style="muted")
     return Group(title, table, note, Text())
 
 
@@ -324,7 +330,7 @@ def _suite_card(suite: SuiteState, width: int) -> RenderableType:
         )
         body.append(
             Text(
-                f"{format_duration(elapsed)} / "
+                f"~{format_duration(elapsed)} / "
                 f"{format_duration(float(attempt.time_limit_seconds))}  ·  "
                 f"case {suite.completed_cases}/{len(suite.cases)}",
                 style="muted",

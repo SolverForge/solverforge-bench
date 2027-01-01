@@ -152,6 +152,54 @@ class EligibilityTests(unittest.TestCase):
 
 
 class BudgetStatsTests(unittest.TestCase):
+    def test_pending_and_mixed_baselines(self) -> None:
+        rows = [row(), row(instance="b", reference_kind="best_known_upper_bound")]
+        stats = metrics.budget_stats(rows, 10, ["solverforge", "pyvrp"])
+        self.assertEqual(stats["solverforge"].best, 0)
+        self.assertIsNone(stats["solverforge"].median_quality_ratio)
+        self.assertEqual(
+            metrics.head_to_head(rows, "solverforge", 10, "pyvrp")["ours_only"], 0
+        )
+        self.assertFalse(metrics.is_eligible_score(row(run_error="failed")))
+        self.assertFalse(metrics.is_eligible_score(row(fair_start_valid=None)))
+
+    def test_worker_wall_projection(self) -> None:
+        from types import SimpleNamespace
+        from solverforge_bench.execution import watchdog_limit_seconds
+        from solverforge_bench.model import BenchmarkCase, Evaluation, SolverRun
+        from solverforge_bench.runner import _row
+        from solverforge_bench.presentation.events import attempt_finished_from_row
+
+        case = BenchmarkCase("X", "quick", "sample", 1, None)
+        for budget, limit in ((1, 6), (10, 15), (60, 75), (300, 375)):
+            self.assertEqual(
+                watchdog_limit_seconds(budget, multiplier=1.25, grace_seconds=5), limit
+            )
+        for wall, tolerance, killed, expected in (
+            (300, 1.1, False, metrics.TIMING_WITHIN),
+            (330, 1.1, False, metrics.TIMING_OVER_BUDGET),
+            (330.000001, 1.1, False, metrics.TIMING_LATE),
+            (374, 1.1, False, metrics.TIMING_LATE),
+            (340, 1.2, False, metrics.TIMING_OVER_BUDGET),
+            (375.01, 1.1, True, metrics.TIMING_WATCHDOG),
+        ):
+            run = SolverRun(
+                "solverforge", 300, wall, 375, killed, None, None, True, None, None, 0
+            )
+            result = _row(
+                spec=SimpleNamespace(name="cvrp", category="list_variable"),
+                case=case,
+                run=run,
+                evaluation=Evaluation(hard_feasible=True, cost=10),
+                solver_version="test",
+                wall_time_tolerance=tolerance,
+            )
+            event = attempt_finished_from_row(result, case)
+            self.assertEqual(metrics.classify_timing(event), expected)
+            self.assertEqual(event["actual_time_seconds"], wall)
+            self.assertEqual(event["overshoot_seconds"], wall - 300)
+            self.assertEqual(metrics.is_eligible_score(event), not killed)
+
     def test_wins_ties_and_median_gap(self) -> None:
         rows = [
             row(cost=100, quality_ratio=1.0),
@@ -210,7 +258,7 @@ class HeadToHeadTests(unittest.TestCase):
 
     def test_missing_solution_counted_separately(self) -> None:
         rows = [
-            row(cost=100),
+            row(instance="c", cost=100),
             row(instance="b", cost=110),
             row(instance="b", solver="pyvrp", cost=90),
             row(

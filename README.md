@@ -629,13 +629,18 @@ exact machine-readable behavior, including the final
 `<csv>` / `log_path=` / `postgres_run_id=` lines on stdout.
 
 The live dashboard shows overall matrix progress, the active solver with its
-budget clock, the credit boundary (`1.1 x budget`) and watchdog deadline, the
+estimated elapsed time (`~`), configured wall tolerance and watchdog deadline, the
 current instance comparison with the best eligible cost marked, recent results,
 and — at the end — a permanent report: per-budget standings, a SolverForge
 head-to-head on shared instances, attention lines for no-solution, error,
 watchdog and invalid outcomes, and artifact paths. All statistics are computed
-from recorded rows only; pending attempts never count as losses, and no
-credit/ranking policy is re-implemented in the terminal.
+from recorded rows only. The worker wall time in the result row is authoritative.
+`over` means past the budget but within tolerance; `late` follows the recorded
+`wall_time_over_limit` flag (default: strictly above 110%). Only the watchdog
+can terminate a worker. Comparisons include valid late returns; they are not
+public rankings. Best and tied counts wait for all solvers on that case and
+budget. Median gaps are omitted when baseline kinds differ. Missing rows or
+terminal events produce an incomplete summary.
 
 Architecture: the runner never renders. A separate renderer process
 (`python -m solverforge_bench.presentation --journal ...`) owns the terminal in

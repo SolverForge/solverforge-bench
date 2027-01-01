@@ -164,6 +164,7 @@ def main() -> int:
                     "cost": cost,
                     "quality_ratio": ratio,
                     "actual_time_seconds": wall,
+                    "overshoot_seconds": max(0, wall - budget),
                     "wall_time_over_limit": over_limit,
                     "watchdog_killed": False,
                     "fair_start_valid": True,

@@ -223,7 +223,8 @@ Every module in `src/solverforge_bench/` and its single ownership:
    `validation_error`/`watchdog_killed`, eligibility for comparable scores
    (validated hard-feasible cost, fair start, no watchdog kill), per-budget
    wins/ties/median-gap statistics, and paired head-to-head counts on shared
-   instances. They are descriptive only; `wall-110-v1` credit stays on the
+   instances. The live clock is an estimate; completed rows carry worker wall
+   time and the configured tolerance flag. Comparisons include late returns; `wall-110-v1` credit stays on the
    website. Huge-scale suites render eligible validated costs without any
    reference value.
 5. Quality gates: the presentation unit suites run inside

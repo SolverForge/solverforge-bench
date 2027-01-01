@@ -104,9 +104,12 @@ class PlainReporter:
     def _print_attempt_finished(self, event: dict[str, Any]) -> None:
         outcome = metrics.classify_outcome(event)
         timing_note = ""
-        if event.get("watchdog_killed"):
+        timing = metrics.classify_timing(event)
+        if timing == metrics.TIMING_WATCHDOG:
             timing_note = " [red](watchdog)[/]"
-        elif event.get("wall_time_over_limit"):
+        elif timing == metrics.TIMING_OVER_BUDGET:
+            timing_note = " [yellow](over budget)[/]"
+        elif timing == metrics.TIMING_LATE:
             timing_note = " [yellow](late)[/]"
         if outcome == metrics.OUTCOME_FEASIBLE:
             self._console.print(
@@ -120,7 +123,7 @@ class PlainReporter:
             label = metrics.OUTCOME_LABELS[outcome]
             self._console.print(
                 f"  [{_OUTCOME_STYLES[outcome]}]✗[/] "
-                f"{safe_text(event.get('solver'))}  {label}{timing_note}"
+                f"{safe_text(event.get('solver'))}  {label}  {format_duration(event.get('actual_time_seconds'))}{timing_note}"
             )
 
     def _print_run_completed(self, event: dict[str, Any]) -> None:
