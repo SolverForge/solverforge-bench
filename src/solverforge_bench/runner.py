@@ -92,8 +92,8 @@ def run_benchmark(
         "solver_versions=%s expected_result_count=%s matrix_sha256=%s",
         spec.name,
         spec.category,
-        ", ".join(solvers),
-        ", ".join(str(item) for item in time_limits),
+        ",".join(solvers),
+        ",".join(str(item) for item in time_limits),
         output_path,
         artifact_dir,
         log_path,
@@ -117,6 +117,7 @@ def run_benchmark(
             matrix_sha256=matrix.sha256,
             run_kind=str(args.run_kind),
             nightly=bool(args.nightly),
+            wall_time_tolerance=float(args.wall_time_tolerance),
             output_path=str(output_path),
             log_path=str(log_path),
             solver_log_dir=str(solver_log_dir),
@@ -136,10 +137,18 @@ def run_benchmark(
 
     lock_path = _benchmark_lock_path()
     if lock_path:
-        emit(presentation_events.lock_waiting(lock_path=str(lock_path)))
+        emit(
+            presentation_events.lock_waiting(
+                benchmark=spec.name, lock_path=str(lock_path)
+            )
+        )
     lock_handle = _acquire_benchmark_lock(lock_path) if lock_path else None
     if lock_handle:
-        emit(presentation_events.lock_acquired(lock_path=str(lock_path)))
+        emit(
+            presentation_events.lock_acquired(
+                benchmark=spec.name, lock_path=str(lock_path)
+            )
+        )
     try:
         postgres_writer = None
         with ExitStack() as stack:
@@ -151,6 +160,7 @@ def run_benchmark(
             LOGGER.info("csv_writer_opened path=%s", output_path)
             emit(
                 presentation_events.persistence_opened(
+                    benchmark=spec.name,
                     csv_path=str(output_path),
                     log_path=str(log_path),
                     postgres_run_id=getattr(args, "postgres_run_id", None),
@@ -176,6 +186,7 @@ def run_benchmark(
                 LOGGER.info("postgres_run_opened run_id=%s", args.postgres_run_id)
                 emit(
                     presentation_events.persistence_opened(
+                        benchmark=spec.name,
                         csv_path=str(output_path),
                         log_path=str(log_path),
                         postgres_run_id=args.postgres_run_id,
@@ -194,6 +205,7 @@ def run_benchmark(
                 )
                 emit(
                     presentation_events.case_started(
+                        benchmark=spec.name,
                         index=case_index,
                         total=len(matrix.cases),
                         dataset=case.dataset,
@@ -234,6 +246,7 @@ def run_benchmark(
                         attempt_start_monotonic = time.monotonic()
                         emit(
                             presentation_events.attempt_started(
+                                benchmark=spec.name,
                                 instance=case.instance,
                                 solver=solver_name,
                                 time_limit_seconds=time_limit,
@@ -292,6 +305,7 @@ def run_benchmark(
     except KeyboardInterrupt:
         emit(
             presentation_events.run_interrupted(
+                benchmark=spec.name,
                 recorded=matrix_tracker.observed_count,
                 expected=matrix.expected_count,
                 csv_path=str(output_path) if output_path.exists() else None,
@@ -302,6 +316,7 @@ def run_benchmark(
     except Exception as exc:
         emit(
             presentation_events.run_failed(
+                benchmark=spec.name,
                 error_type=exc.__class__.__name__,
                 message=str(exc),
                 recorded=matrix_tracker.observed_count,
@@ -319,6 +334,7 @@ def run_benchmark(
     LOGGER.info("benchmark_completed benchmark=%s output=%s", spec.name, output_path)
     emit(
         presentation_events.run_completed(
+            benchmark=spec.name,
             recorded=matrix_tracker.observed_count,
             expected=matrix.expected_count,
             elapsed_seconds=elapsed,

@@ -72,17 +72,16 @@ def run_renderer(argv: list[str] | None = None) -> int:
     live_state = RunState()
     final_state = RunState()
     producer_pid: int | None = args.producer_pid
-    producer_exit: dict | None = None
+    anchor_pid: int | None = None
+    exit_events: list[dict] = []
     last_event_monotonic = time.monotonic()
 
     console = Console(highlight=False, emoji=False, theme=build_theme())
 
-    def producer_gone() -> bool:
-        if producer_exit is not None:
-            return True
-        if producer_pid is None:
+    def anchor_dead_quiet() -> bool:
+        if anchor_pid is None:
             return False
-        if _pid_alive(producer_pid):
+        if _pid_alive(anchor_pid):
             return False
         return (time.monotonic() - last_event_monotonic) > STALL_SECONDS
 
@@ -93,18 +92,20 @@ def run_renderer(argv: list[str] | None = None) -> int:
         transient=True,
         screen=False,
     ) as live:
-        while not producer_gone():
+        while not (live_state.producers_all_exited() or anchor_dead_quiet()):
             events = reader.poll()
             if events:
                 last_event_monotonic = time.monotonic()
             for event in events:
                 kind = event.get("type")
-                if kind == "journal_header" and producer_pid is None:
+                if kind == "journal_header":
                     header_pid = event.get("producer_pid")
-                    if isinstance(header_pid, int):
+                    if producer_pid is None and isinstance(header_pid, int):
                         producer_pid = header_pid
+                    if event.get("anchor") and isinstance(header_pid, int):
+                        anchor_pid = header_pid
                 if kind == "producer_exit":
-                    producer_exit = dict(event)
+                    exit_events.append(dict(event))
                 live_state.apply(event)
             set_render_hints(width=console.width, height=console.size[1])
             live.update(render_dashboard(live_state))
@@ -119,11 +120,15 @@ def run_renderer(argv: list[str] | None = None) -> int:
     console.print()
     for part in render_run_summary(final_state, incomplete_stream=incomplete):
         console.print(part)
-    if producer_exit is not None:
-        machine_lines = producer_exit.get("machine_lines") or []
+    printed_tail = False
+    for exit_event in exit_events or [
+        event for event in final_events if event.get("type") == "producer_exit"
+    ]:
+        machine_lines = exit_event.get("machine_lines") or []
         if machine_lines:
             console.print(render_machine_tail([str(line) for line in machine_lines]))
-    else:
+            printed_tail = True
+    if not exit_events and not printed_tail:
         console.print(
             "[bold #FBBF24]▲[/] benchmark producer ended without a terminal "
             "event; this summary reflects the journal."

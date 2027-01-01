@@ -106,28 +106,31 @@ class JournalReader:
     def poll(self) -> list[dict[str, Any]]:
         events: list[dict[str, Any]] = []
         try:
-            with self.path.open("r", encoding="utf-8") as handle:
+            with self.path.open("rb") as handle:
                 handle.seek(self._offset)
-                while True:
-                    line = handle.readline()
-                    if not line:
-                        break
-                    self._offset = handle.tell()
-                    stripped = line.strip()
-                    if not stripped:
-                        continue
-                    try:
-                        events.append(json.loads(stripped))
-                    except json.JSONDecodeError:
-                        # A torn final line from a producer that died mid-write
-                        # is detected as a display loss, never trusted as data.
-                        self.parse_errors += 1
+                data = handle.read()
         except FileNotFoundError:
             return []
+        # Only complete newline-terminated lines are consumed. A torn final
+        # line from a live producer stays unconsumed so the next poll re-reads
+        # it whole; a newline-terminated corrupt line counts as display loss.
+        end = data.rfind(b"\n")
+        if end == -1:
+            return []
+        complete, self._offset = data[: end + 1], self._offset + end + 1
+        for raw in complete.split(b"\n"):
+            stripped = raw.strip()
+            if not stripped:
+                continue
+            try:
+                events.append(json.loads(stripped.decode("utf-8", errors="replace")))
+            except json.JSONDecodeError:
+                self.parse_errors += 1
         return events
 
     def read_all(self) -> list[dict[str, Any]]:
         self._offset = 0
+        self.parse_errors = 0
         return self.poll()
 
 
@@ -135,3 +138,24 @@ def cleanup_journal(journal: "Journal") -> None:
     """Remove the private journal directory (renderer-side, clean exit only)."""
 
     shutil.rmtree(journal.directory, ignore_errors=True)
+
+
+def write_journal_header(journal: "Journal", *, producer_pid: int) -> None:
+    """Write a launcher-owned liveness anchor into a fresh journal.
+
+    Anchor pids are not real producers: the renderer only requires them to
+    stay alive, and finalizes when they die without a sentinel (crash,
+    SIGKILL). Real producer liveness comes from each producer's own
+    ``journal_header``/``producer_exit`` pair written by ``EventPublisher``.
+    """
+
+    journal.path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "type": "journal_header",
+        "producer_pid": producer_pid,
+        "anchor": True,
+        "benchmark": "launcher",
+    }
+    with journal.path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(payload, ensure_ascii=False) + "\n")
+        handle.flush()

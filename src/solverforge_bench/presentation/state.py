@@ -46,6 +46,7 @@ class SuiteState:
     matrix_sha256: str = ""
     run_kind: str = ""
     nightly: bool = False
+    wall_time_tolerance: float = 1.1
     output_path: str = ""
     log_path: str = ""
     solver_log_dir: str = ""
@@ -95,27 +96,50 @@ class RunState:
     def __init__(self) -> None:
         self.suites: dict[str, SuiteState] = {}
         self.producer_pids: set[int] = set()
+        self.exited_pids: set[int] = set()
+        self.anchor_pids: set[int] = set()
         self.producer_exit_status: int | None = None
         self.exit_seen_benchmark: str | None = None
         self.lost_lines = False
 
     def apply(self, event: Mapping[str, Any]) -> None:
         kind = event.get("type")
+        if kind == "journal_header":
+            pid = event.get("producer_pid")
+            if isinstance(pid, int):
+                if event.get("anchor"):
+                    self.anchor_pids.add(pid)
+                else:
+                    self.producer_pids.add(pid)
+            return
+        if kind == "producer_exit":
+            pid = event.get("producer_pid")
+            if isinstance(pid, int):
+                self.producer_pids.add(pid)
+                self.exited_pids.add(pid)
+            status = event.get("status")
+            if isinstance(status, int):
+                self.producer_exit_status = status
+            self.exit_seen_benchmark = event.get("benchmark")
+            return
         handler = getattr(self, f"_on_{kind}", None)
         if handler is not None:
             handler(event)
 
+    def producers_all_exited(self) -> bool:
+        """Every real producer that announced itself has exited."""
+
+        return bool(self.producer_pids) and self.producer_pids <= self.exited_pids
+
+    def _route(self, event: Mapping[str, Any]) -> SuiteState | None:
+        """Route an event to its suite by benchmark tag when present."""
+
+        benchmark = event.get("benchmark")
+        if isinstance(benchmark, str) and benchmark in self.suites:
+            return self.suites[benchmark]
+        return self._latest_running()
+
     # -- event handlers ---------------------------------------------------
-
-    def _on_journal_header(self, event: Mapping[str, Any]) -> None:
-        pid = event.get("producer_pid")
-        if isinstance(pid, int):
-            self.producer_pids.add(pid)
-
-    def _on_producer_exit(self, event: Mapping[str, Any]) -> None:
-        status = event.get("status")
-        self.producer_exit_status = int(status) if isinstance(status, int) else 1
-        self.exit_seen_benchmark = event.get("benchmark")
 
     def _on_run_planned(self, event: Mapping[str, Any]) -> None:
         benchmark = str(event.get("benchmark", "unknown"))
@@ -134,6 +158,9 @@ class RunState:
         state.matrix_sha256 = str(event.get("matrix_sha256", ""))
         state.run_kind = str(event.get("run_kind", ""))
         state.nightly = bool(event.get("nightly", False))
+        tolerance = event.get("wall_time_tolerance")
+        if isinstance(tolerance, (int, float)) and tolerance > 0:
+            state.wall_time_tolerance = float(tolerance)
         state.output_path = str(event.get("output_path", ""))
         state.log_path = str(event.get("log_path", ""))
         state.solver_log_dir = str(event.get("solver_log_dir", ""))
@@ -152,7 +179,7 @@ class RunState:
         state.status = "running"
 
     def _on_persistence_opened(self, event: Mapping[str, Any]) -> None:
-        state = self._latest_running()
+        state = self._route(event)
         if state is None:
             return
         state.csv_path = str(event.get("csv_path", state.csv_path))
@@ -160,17 +187,17 @@ class RunState:
         state.postgres_run_id = str(postgres_run_id) if postgres_run_id else None
 
     def _on_lock_waiting(self, event: Mapping[str, Any]) -> None:
-        state = self._latest_running()
+        state = self._route(event)
         if state is not None:
             state.lock_waiting = True
 
     def _on_lock_acquired(self, event: Mapping[str, Any]) -> None:
-        state = self._latest_running()
+        state = self._route(event)
         if state is not None:
             state.lock_waiting = False
 
     def _on_case_started(self, event: Mapping[str, Any]) -> None:
-        state = self._latest_running()
+        state = self._route(event)
         if state is None:
             return
         view = CaseView(
@@ -185,7 +212,7 @@ class RunState:
         state.current_case = view
 
     def _on_attempt_started(self, event: Mapping[str, Any]) -> None:
-        state = self._latest_running()
+        state = self._route(event)
         if state is None:
             return
         instance = str(event.get("instance", ""))
@@ -206,8 +233,7 @@ class RunState:
             )
 
     def _on_attempt_finished(self, event: Mapping[str, Any]) -> None:
-        benchmark = str(event.get("benchmark", ""))
-        state = self.suites.get(benchmark) or self._latest_running()
+        state = self._route(event)
         if state is None:
             return
         row = dict(event)
@@ -222,7 +248,7 @@ class RunState:
         state.status = "running"
 
     def _on_run_completed(self, event: Mapping[str, Any]) -> None:
-        state = self._latest_running()
+        state = self._route(event)
         if state is None:
             return
         state.recorded = int(event.get("recorded", state.recorded))
@@ -240,7 +266,7 @@ class RunState:
         state.status = "completed"
 
     def _on_run_failed(self, event: Mapping[str, Any]) -> None:
-        state = self._latest_running()
+        state = self._route(event)
         if state is None:
             return
         state.status = "failed"
@@ -253,7 +279,7 @@ class RunState:
         state.active_attempt = None
 
     def _on_run_interrupted(self, event: Mapping[str, Any]) -> None:
-        state = self._latest_running()
+        state = self._route(event)
         if state is None:
             return
         state.status = "interrupted"

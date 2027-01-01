@@ -40,10 +40,6 @@ def journal_header(producer_pid: int, benchmark: str) -> dict[str, Any]:
     )
 
 
-def producer_exit(status: int) -> dict[str, Any]:
-    return event("producer_exit", status=status)
-
-
 def run_planned(
     *,
     benchmark: str,
@@ -55,6 +51,7 @@ def run_planned(
     matrix_sha256: str,
     run_kind: str,
     nightly: bool,
+    wall_time_tolerance: float,
     output_path: str,
     log_path: str,
     solver_log_dir: str,
@@ -72,6 +69,7 @@ def run_planned(
         matrix_sha256=matrix_sha256,
         run_kind=run_kind,
         nightly=nightly,
+        wall_time_tolerance=wall_time_tolerance,
         output_path=output_path,
         log_path=log_path,
         solver_log_dir=solver_log_dir,
@@ -81,26 +79,28 @@ def run_planned(
 
 
 def persistence_opened(
-    *, csv_path: str, log_path: str, postgres_run_id: str | None
+    *, benchmark: str, csv_path: str, log_path: str, postgres_run_id: str | None
 ) -> dict[str, Any]:
     return event(
         "persistence_opened",
+        benchmark=benchmark,
         csv_path=csv_path,
         log_path=log_path,
         postgres_run_id=postgres_run_id,
     )
 
 
-def lock_waiting(lock_path: str) -> dict[str, Any]:
-    return event("lock_waiting", lock_path=lock_path)
+def lock_waiting(benchmark: str, lock_path: str) -> dict[str, Any]:
+    return event("lock_waiting", benchmark=benchmark, lock_path=lock_path)
 
 
-def lock_acquired(lock_path: str) -> dict[str, Any]:
-    return event("lock_acquired", lock_path=lock_path)
+def lock_acquired(benchmark: str, lock_path: str) -> dict[str, Any]:
+    return event("lock_acquired", benchmark=benchmark, lock_path=lock_path)
 
 
 def case_started(
     *,
+    benchmark: str,
     index: int,
     total: int,
     dataset: str,
@@ -110,6 +110,7 @@ def case_started(
 ) -> dict[str, Any]:
     return event(
         "case_started",
+        benchmark=benchmark,
         index=index,
         total=total,
         dataset=dataset,
@@ -121,6 +122,7 @@ def case_started(
 
 def attempt_started(
     *,
+    benchmark: str,
     instance: str,
     solver: str,
     time_limit_seconds: int,
@@ -129,6 +131,7 @@ def attempt_started(
 ) -> dict[str, Any]:
     return event(
         "attempt_started",
+        benchmark=benchmark,
         instance=instance,
         solver=solver,
         time_limit_seconds=time_limit_seconds,
@@ -174,6 +177,7 @@ def attempt_finished_from_row(row: Any, case: Any) -> dict[str, Any]:
 
 def run_completed(
     *,
+    benchmark: str,
     recorded: int,
     expected: int,
     elapsed_seconds: float,
@@ -185,6 +189,7 @@ def run_completed(
 ) -> dict[str, Any]:
     return event(
         "run_completed",
+        benchmark=benchmark,
         recorded=recorded,
         expected=expected,
         elapsed_seconds=elapsed_seconds,
@@ -198,6 +203,7 @@ def run_completed(
 
 def run_failed(
     *,
+    benchmark: str,
     error_type: str,
     message: str,
     recorded: int,
@@ -207,6 +213,7 @@ def run_failed(
 ) -> dict[str, Any]:
     return event(
         "run_failed",
+        benchmark=benchmark,
         error_type=error_type,
         message=message[:EVENT_MAX_FIELD_CHARS],
         recorded=recorded,
@@ -217,10 +224,16 @@ def run_failed(
 
 
 def run_interrupted(
-    *, recorded: int, expected: int, csv_path: str | None, log_path: str | None
+    *,
+    benchmark: str,
+    recorded: int,
+    expected: int,
+    csv_path: str | None,
+    log_path: str | None,
 ) -> dict[str, Any]:
     return event(
         "run_interrupted",
+        benchmark=benchmark,
         recorded=recorded,
         expected=expected,
         csv_path=csv_path,
