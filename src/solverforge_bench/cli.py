@@ -218,19 +218,18 @@ def main(
     postgres_url_from_cli = args.postgres_url is not None
     save_postgres_from_cli = args.save_postgres is not None
     # Presentation precedence: CLI flag, then BENCH_DISPLAY environment
-    # (Make-level setting), then explicit TOML, then defaults below.
+    # (Make level), then explicit TOML, then defaults below.
     if args.display is None:
         args.display = requested_mode(None)
     apply_benchmark_config(args, config)
-    finalize_benchmark_defaults(
-        args,
-        postgres_url_enables_save=postgres_url_from_cli and not save_postgres_from_cli,
-    )
     mode = resolve_session_mode(args.display)
     args.display_mode = mode
     args.console_stream_logging = uses_console_stream_logging(mode)
-    if args.show_solver_output is None:
-        args.show_solver_output = default_solver_mirroring(mode)
+    finalize_benchmark_defaults(
+        args,
+        postgres_url_enables_save=postgres_url_from_cli and not save_postgres_from_cli,
+        show_solver_output_default=default_solver_mirroring(mode),
+    )
     if mode == "live" and args.show_solver_output:
         print(
             "warning: show_solver_output is enabled, so raw solver stdout/stderr "
@@ -258,6 +257,20 @@ def main(
     def publish(event: dict[str, object]) -> None:
         display.send(session, event)
 
+    def safe_close(status: int, lines: list[str]) -> None:
+        # A presentation teardown failure must never change a benchmark's
+        # exit status or swallow the machine-readable output.
+        try:
+            session.close(status=status, machine_lines=lines)
+        except Exception as exc:
+            if not display.warned:
+                display.warned = True
+                print(
+                    f"warning: display teardown failed ({exc.__class__.__name__}); "
+                    "the benchmark result is unaffected",
+                    file=sys.stderr,
+                )
+
     try:
         output_path = run_benchmark(
             args.spec,
@@ -265,23 +278,15 @@ def main(
             publisher=publish if session.renders or session.reporter else None,
         )
     except KeyboardInterrupt:
-        display.send(
-            session,
-            {
-                "type": "producer_exit",
-                "status": 130,
-                "machine_lines": [],
-            },
-        )
-        session.close(status=130, machine_lines=[])
+        safe_close(130, [])
         print("interrupted", file=sys.stderr)
         raise SystemExit(130) from None
     except SystemExit:
-        session.close(status=1, machine_lines=[])
+        safe_close(1, [])
         raise
     except Exception:
         LOGGER.exception("benchmark_failed benchmark=%s", args.spec.name)
-        session.close(status=1, machine_lines=[])
+        safe_close(1, [])
         raise
     machine_lines = [str(output_path)]
     if getattr(args, "log_path", None):
@@ -289,21 +294,14 @@ def main(
     if getattr(args, "postgres_run_id", None):
         machine_lines.append(f"postgres_run_id={args.postgres_run_id}")
     if session.renders:
-        # The renderer prints the machine tail after the summary; raw prints
+        # session.close() writes the producer_exit sentinel with the machine
+        # tail; the renderer prints those lines after the summary. Raw prints
         # here would corrupt its terminal region.
-        display.send(
-            session,
-            {
-                "type": "producer_exit",
-                "status": 0,
-                "machine_lines": machine_lines,
-            },
-        )
-        session.close(status=0, machine_lines=machine_lines)
+        safe_close(0, machine_lines)
     else:
-        session.close(status=0, machine_lines=machine_lines)
         for line in machine_lines:
             print(line)
+        safe_close(0, machine_lines)
 
 
 def _benchmark_root(repo_root: Path, benchmark_name: str) -> Path:

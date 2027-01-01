@@ -131,7 +131,10 @@ def apply_benchmark_config(args: Any, config: BenchmarkConfig) -> None:
 
 
 def finalize_benchmark_defaults(
-    args: Any, *, postgres_url_enables_save: bool = False
+    args: Any,
+    *,
+    postgres_url_enables_save: bool = False,
+    show_solver_output_default: bool = True,
 ) -> None:
     if args.wall_time_tolerance is None:
         args.wall_time_tolerance = 1.1
@@ -148,7 +151,7 @@ def finalize_benchmark_defaults(
     if args.log_level is None:
         args.log_level = "INFO"
     if args.show_solver_output is None:
-        args.show_solver_output = True
+        args.show_solver_output = show_solver_output_default
     if args.capture_solver_output is None:
         args.capture_solver_output = True
     if postgres_url_enables_save and args.postgres_url:
