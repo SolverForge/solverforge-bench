@@ -145,7 +145,7 @@ MAVEN_ENV := JAVA_HOME="$(JAVA_HOME_FOR_MAVEN)" PATH="$(JAVA_HOME_FOR_MAVEN)/bin
 	bench-delivery-scale bench-delivery-scale-db bench-delivery-scale-quick bench-delivery-scale-quick-db \
 	bench-nightly-db bench-nightly-manual \
 	reaudit-legacy-publication \
-	verify-benchmark-contracts verify-benchmark-presentation verify-reference-catalogs refresh-reference-sources load-reference-catalogs verify-fair-start verify-fair-start-rows verify-solverforge-config-parity verify-stock-solverforge-guardrails \
+	verify-benchmark-contracts verify-benchmark-presentation verify-reference-catalogs preview-presentation refresh-reference-sources load-reference-catalogs verify-fair-start verify-fair-start-rows verify-solverforge-config-parity verify-stock-solverforge-guardrails \
 	verify-solverforge-py-guardrail-contract verify-solverforge-py-smoke verify-solverforge-py-comparison verify-solverforge-py-release \
 	validate-cvrp validate-employee-scheduling validate-employee-model-parity validate-job-shop-scheduling \
 	validate-hospital-scale validate-hospital-scale-model-parity \
@@ -223,6 +223,7 @@ help: banner
 	@$(call help_section,Verification gates)
 	@$(call help_item,verify-benchmark-contracts,Harness contract tests)
 	@$(call help_item,verify-benchmark-presentation,Render the presentation fixtures and check them)
+	@$(call help_item,preview-presentation,Animate a synthetic run through the live dashboard)
 	@$(call help_item,verify-fair-start,Static fair-start check)
 	@$(call help_item,verify-fair-start-rows RUN_ID=<uuid>,Fair-start check on persisted rows)
 	@$(call help_item,verify-solverforge-config-parity,Native/Python config parity)
@@ -280,6 +281,11 @@ verify-benchmark-contracts: banner venv
 # scenarios rendered at every supported width; no solver runs, no warehouse.
 verify-benchmark-presentation: banner venv
 	PYTHONPATH=$(BENCH_PYTHONPATH) "$(PYTHON)" scripts/render_presentation_fixtures.py --check --out $(PRESENTATION_OUT)
+
+# Animated preview of the live dashboard with synthetic fixture data: no
+# solver runs, nothing recorded. Interactive terminals only.
+preview-presentation: banner venv
+	@BENCH_DISPLAY=live "$(PYTHON)" scripts/preview_presentation.py
 
 verify-reference-catalogs: banner venv
 	$(call status,Verifying reference catalogs reproduce from their pinned sources)
